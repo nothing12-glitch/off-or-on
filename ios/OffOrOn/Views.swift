@@ -82,6 +82,15 @@ struct HomeView: View {
                 if let errorText = vm.errorText {
                     Text(errorText).foregroundStyle(.red).font(.footnote)
                 }
+                if let hint = vm.nextOutageHint() {
+                    Label {
+                        Text(hint)
+                    } icon: {
+                        Image(systemName: "timer")
+                    }
+                    .foregroundStyle(.orange)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
                 Section("Сьогодні") {
                     let slots = vm.todaySlots()
                     if slots.isEmpty {
@@ -128,12 +137,15 @@ struct HomeView: View {
         }()
         return VStack(spacing: 6) {
             Text(text).font(.title.bold()).foregroundStyle(color)
+                .contentTransition(.opacity)
+                .animation(.easeInOut(duration: 0.4), value: text)
             if let description = vm.status?.description {
                 Text(description).font(.subheadline).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
+        .animation(.spring(duration: 0.5), value: state)
     }
 }
 

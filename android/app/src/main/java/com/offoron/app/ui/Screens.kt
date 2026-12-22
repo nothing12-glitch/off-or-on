@@ -1,5 +1,13 @@
 package com.offoron.app.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +26,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
@@ -68,27 +80,47 @@ fun OffOrOnAppRoot(viewModel: MainViewModel) {
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             NavigationBar {
-                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 },
-                    icon = { Text("⚡", fontSize = MaterialTheme.typography.titleLarge.fontSize) },
-                    label = { Text("Головна") })
-                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 },
-                    icon = { Text("📅", fontSize = MaterialTheme.typography.titleLarge.fontSize) },
-                    label = { Text("Графік") })
-                NavigationBarItem(selected = tab == 2, onClick = { tab = 2 },
-                    icon = { Text("🗺", fontSize = MaterialTheme.typography.titleLarge.fontSize) },
-                    label = { Text("Мапа") })
-                NavigationBarItem(selected = tab == 3, onClick = { tab = 3 },
-                    icon = { Text("📍", fontSize = MaterialTheme.typography.titleLarge.fontSize) },
-                    label = { Text("Локації") })
+            NavigationBarItem(
+                selected = tab == 0, onClick = { tab = 0 },
+                icon = { Icon(Icons.Outlined.Bolt, contentDescription = null) },
+                label = { Text("Головна") },
+            )
+            NavigationBarItem(
+                selected = tab == 1, onClick = { tab = 1 },
+                icon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
+                label = { Text("Графік") },
+            )
+            NavigationBarItem(
+                selected = tab == 2, onClick = { tab = 2 },
+                icon = { Icon(Icons.Outlined.Map, contentDescription = null) },
+                label = { Text("Мапа") },
+            )
+            NavigationBarItem(
+                selected = tab == 3, onClick = { tab = 3 },
+                icon = { Icon(Icons.Outlined.LocationOn, contentDescription = null) },
+                label = { Text("Локації") },
+            )
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            when (tab) {
-                0 -> HomeScreen(state, viewModel, snackbar)
-                1 -> ScheduleScreen(state)
-                2 -> GroupMapScreen(state, viewModel)
-                else -> LocationsScreen(state, viewModel)
+        AnimatedContent(
+            targetState = tab,
+            transitionSpec = {
+                val forward = targetState > initialState
+                val dir = if (forward) 1 else -1
+                val enter = slideInHorizontally { width -> width / 6 * dir } + fadeIn()
+                val exit = slideOutHorizontally { width -> -width / 6 * dir } + fadeOut()
+                enter togetherWith exit
+            },
+            label = "tabs",
+        ) { current ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                when (current) {
+                    0 -> HomeScreen(state, viewModel, snackbar)
+                    1 -> ScheduleScreen(state)
+                    2 -> GroupMapScreen(state, viewModel)
+                    else -> LocationsScreen(state, viewModel)
+                }
             }
         }
     }
@@ -120,27 +152,51 @@ private fun HomeScreen(
             }
         }
         item {
-            val off = state.status?.state == PowerState.OFF
-            val unknown = state.status?.state == PowerState.UNKNOWN || state.status == null
-            Card {
-                Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        when {
-                            off -> "ВИМКНЕНО"
-                            unknown -> "НЕМАЄ ДАНИХ"
-                            else -> "УВІМКНЕНО"
-                        },
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = when {
-                            off -> Color(0xFFE53935)
-                            unknown -> Color.Gray
-                            else -> Color(0xFF43A047)
-                        },
-                    )
-                    state.status?.description?.let {
-                        Spacer(Modifier.height(6.dp))
-                        Text(it, style = MaterialTheme.typography.bodyMedium)
+            val power = state.status?.state ?: PowerState.UNKNOWN
+            Card(Modifier.animateContentSize()) {
+                AnimatedContent(
+                    targetState = power,
+                    transitionSpec = { fadeIn(tween(400)) togetherWith fadeOut(tween(200)) },
+                    label = "status",
+                ) { target ->
+                    val (label, color) = when (target) {
+                        PowerState.OFF -> "ВИМКНЕНО" to Color(0xFFE53935)
+                        PowerState.ON -> "УВІМКНЕНО" to Color(0xFF43A047)
+                        PowerState.UNKNOWN -> "НЕМАЄ ДАНИХ" to Color.Gray
+                    }
+                    Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(12.dp)
+                                    .background(color, CircleShape)
+                                    .then(
+                                        if (target == PowerState.OFF)
+                                            Modifier.padding(0.dp) else Modifier
+                                    ),
+                            )
+                            Spacer(Modifier.size(10.dp))
+                            Text(label, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = color)
+                        }
+                        state.status?.description?.let {
+                            Spacer(Modifier.height(6.dp))
+                            Text(it, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
+        viewModel.nextOutageHint()?.let { hint ->
+            item {
+                Card(
+                    Modifier.fillMaxWidth(),
+                    colors = androidx.compose.material3.CardDefaults.cardColors(
+                        containerColor = Color(0xFFFFF3E0),
+                    ),
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Bolt, contentDescription = null, tint = Color(0xFFEF6C00))
+                        Spacer(Modifier.size(10.dp))
+                        Text(hint, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }

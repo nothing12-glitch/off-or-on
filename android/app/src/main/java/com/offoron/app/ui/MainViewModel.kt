@@ -117,6 +117,44 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
         }
     }
 
+    fun nextOutageHint(): String? {
+        val selected = _state.value.selected ?: return null
+        val group = selected.groupNumber ?: return null
+        val snapshot = _state.value.snapshot ?: return null
+        val kyiv = java.time.ZonedDateTime.now(java.time.ZoneId.of("Europe/Kyiv"))
+        val today = kyiv.toLocalDate().toString()
+        val nowMinutes = kyiv.hour * 60 + kyiv.minute
+        val tomorrow = kyiv.toLocalDate().plusDays(1).toString()
+        val todays = snapshot.days
+            .filter { it.dateIso == today && it.groupNumber == group }
+            .flatMap { it.slots }
+            .mapNotNull { minutesOf(it.startIso) }
+            .filter { it > nowMinutes }
+            .sorted()
+            .firstOrNull()
+        return when {
+            todays != null -> "Наступне вимкнення сьогодні о %02d:%02d (через %d хв)".format(
+                todays / 60, todays % 60, todays - nowMinutes,
+            )
+            else -> {
+                val next = snapshot.days
+                    .filter { it.dateIso == tomorrow && it.groupNumber == group }
+                    .flatMap { it.slots }
+                    .mapNotNull { minutesOf(it.startIso) }
+                    .sorted()
+                    .firstOrNull()
+                next?.let { "Наступне вимкнення завтра о %02d:%02d".format(it / 60, it % 60) }
+            }
+        }
+    }
+
+    private fun minutesOf(hhmm: String): Int? {
+        if (hhmm.length < 5) return null
+        val h = hhmm.substring(0, 2).toIntOrNull() ?: return null
+        val m = hhmm.substring(3, 5).toIntOrNull() ?: return null
+        return h * 60 + m
+    }
+
     fun todaySlots(): List<DaySchedule> {
         val today = java.time.LocalDate.now().toString()
         val selected = _state.value.selected ?: return emptyList()

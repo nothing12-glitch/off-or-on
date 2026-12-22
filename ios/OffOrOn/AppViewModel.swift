@@ -91,4 +91,44 @@ final class AppViewModel: ObservableObject {
             .filter { $0.dateIso == today && $0.groupNumber == group }
             .flatMap(\.slots)
     }
+
+    func nextOutageHint() -> String? {
+        guard let selected, let group = selected.groupNumber, let snapshot else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Kyiv")!
+        let kyiv = Date()
+        let today = calendar.dateComponents([.year, .month, .day], from: kyiv)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.date(from: today)!)!
+        let todayIso = ISO8601DateFormatter.yyyyMMdd.string(from: kyiv)
+        let tomorrowIso = ISO8601DateFormatter.yyyyMMdd.string(from: tomorrow)
+        let nowMinutes = calendar.component(.hour, from: kyiv) * 60 + calendar.component(.minute, from: kyiv)
+
+        func minutes(_ slot: OutageSlot) -> Int? {
+            let parts = slot.startIso.split(separator: ":")
+            guard parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]) else { return nil }
+            return h * 60 + m
+        }
+
+        let upcoming = (snapshot.days.filter { $0.dateIso == todayIso && $0.groupNumber == group })
+            .flatMap(\.slots).compactMap(minutes).filter { $0 > nowMinutes }.sorted()
+        if let next = upcoming.first {
+            let wait = next - nowMinutes
+            return String(format: "Наступне вимкнення сьогодні о %02d:%02d (через %d хв)", next / 60, next % 60, wait)
+        }
+        let nextDay = (snapshot.days.filter { $0.dateIso == tomorrowIso && $0.groupNumber == group })
+            .flatMap(\.slots).compactMap(minutes).sorted().first
+        if let nextDay {
+            return String(format: "Наступне вимкнення завтра о %02d:%02d", nextDay / 60, nextDay % 60)
+        }
+        return nil
+    }
+}
+
+extension ISO8601DateFormatter {
+    static let yyyyMMdd: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withFullDate]
+        f.timeZone = TimeZone(identifier: "Europe/Kyiv")
+        return f
+    }()
 }
