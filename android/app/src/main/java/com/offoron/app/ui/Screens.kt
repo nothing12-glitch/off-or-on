@@ -1,0 +1,366 @@
+package com.offoron.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.offoron.app.data.model.PowerState
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
+
+private val localeUk = Locale.forLanguageTag("uk")
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OffOrOnAppRoot(viewModel: MainViewModel) {
+    val state by viewModel.state.collectAsState()
+    var tab by remember { mutableIntStateOf(0) }
+    val snackbar = remember { SnackbarHostState() }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 },
+                    icon = { Text("⚡", fontSize = MaterialTheme.typography.titleLarge.fontSize) },
+                    label = { Text("Головна") })
+                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 },
+                    icon = { Text("📅", fontSize = MaterialTheme.typography.titleLarge.fontSize) },
+                    label = { Text("Графік") })
+                NavigationBarItem(selected = tab == 2, onClick = { tab = 2 },
+                    icon = { Text("🗺", fontSize = MaterialTheme.typography.titleLarge.fontSize) },
+                    label = { Text("Мапа") })
+                NavigationBarItem(selected = tab == 3, onClick = { tab = 3 },
+                    icon = { Text("📍", fontSize = MaterialTheme.typography.titleLarge.fontSize) },
+                    label = { Text("Локації") })
+            }
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when (tab) {
+                0 -> HomeScreen(state, viewModel, snackbar)
+                1 -> ScheduleScreen(state)
+                2 -> GroupMapScreen(state, viewModel)
+                else -> LocationsScreen(state, viewModel)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeScreen(
+    state: HomeUiState,
+    viewModel: MainViewModel,
+    snackbar: SnackbarHostState,
+) {
+    val selected = state.selected
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    selected?.name ?: "Додайте локацію",
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { viewModel.refresh(force = true) }) {
+                    if (state.loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    else Icon(Icons.Default.Refresh, contentDescription = "Оновити")
+                }
+            }
+        }
+        item {
+            val off = state.status?.state == PowerState.OFF
+            val unknown = state.status?.state == PowerState.UNKNOWN || state.status == null
+            Card {
+                Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        when {
+                            off -> "ВИМКНЕНО"
+                            unknown -> "НЕМАЄ ДАНИХ"
+                            else -> "УВІМКНЕНО"
+                        },
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = when {
+                            off -> Color(0xFFE53935)
+                            unknown -> Color.Gray
+                            else -> Color(0xFF43A047)
+                        },
+                    )
+                    state.status?.description?.let {
+                        Spacer(Modifier.height(6.dp))
+                        Text(it, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+        item { Text("Сьогодні", style = MaterialTheme.typography.titleMedium) }
+        val today = viewModel.todaySlots().flatMap { it.slots }
+        if (selected == null) {
+            item { Text("Немає збережених локацій — додайте на вкладці «Локації».") }
+        } else if (today.isEmpty()) {
+            item { Text("Сьогодні відключень за графіком немає.") }
+        } else {
+            items(today) { slot ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Box(
+                            Modifier.size(10.dp).align(Alignment.CenterVertically)
+                                .background(Color(0xFFFFA000), CircleShape)
+                        )
+                        Spacer(Modifier.size(12.dp))
+                        Text("${slot.startIso.takeLast(5)} – ${slot.endIso.takeLast(5)}",
+                            style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        }
+        state.error?.let { err ->
+            item { Text(err, color = Color(0xFFE53935)) }
+        }
+    }
+}
+
+
+@Composable
+private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
+    val groups = (1..60).toList()
+    val offCount = state.groupMap.values.count { it == PowerState.OFF }
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Мапа блімаутів", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                IconButton(onClick = { viewModel.loadMap() }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Оновити")
+                }
+            }
+        }
+        item {
+            Text(
+                if (state.groupMap.isEmpty()) "Дані ще не завантажено."
+                else "Зараз вимкнено груп: $offCount з ${state.groupMap.size}",
+                color = Color.Gray,
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        item {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 64.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth().height(520.dp),
+            ) {
+                gridItems(groups) { group ->
+                    val power = state.groupMap[group]
+                    val color = when (power) {
+                        PowerState.OFF -> Color(0xFFE53935)
+                        PowerState.ON -> Color(0xFF43A047)
+                        else -> Color.LightGray
+                    }
+                    Box(
+                        Modifier.size(56.dp).background(color, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("${group}", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        item {
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(12.dp).background(Color(0xFF43A047), CircleShape))
+                    Spacer(Modifier.size(6.dp))
+                    Text("Увімкнено", style = MaterialTheme.typography.bodySmall)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(12.dp).background(Color(0xFFE53935), CircleShape))
+                    Spacer(Modifier.size(6.dp))
+                    Text("Вимкнено", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Джерело: YASNO / ДТЕК КЕМ (імовірні відключення)", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+        }
+    }
+}
+
+@Composable
+private fun ScheduleScreen(state: HomeUiState) {
+    val days = state.snapshot?.days?.sortedBy { it.dateIso } ?: emptyList()
+    val groups = days.map { it.groupNumber }.distinct().sorted()
+    var group by remember { mutableStateOf<Int?>(null) }
+
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        if (groups.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = group == null, onClick = { group = null }, label = { Text("Всі") })
+                groups.forEach { g ->
+                    FilterChip(selected = group == g, onClick = { group = g }, label = { Text("Г$g") })
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        val shown = days.filter { group == null || it.groupNumber == group }
+        if (shown.isEmpty()) {
+            Text("Графік ще не завантажено.")
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(shown) { day ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp)) {
+                            val date = runCatching { LocalDate.parse(day.dateIso) }.getOrNull()
+                            val label = date?.let {
+                                "${it.dayOfMonth} ${it.month.getDisplayName(TextStyle.SHORT, localeUk)}" +
+                                    " · ${it.dayOfWeek.getDisplayName(TextStyle.SHORT, localeUk)}"
+                            } ?: day.dateIso
+                            Text("$label · Група ${day.groupNumber}", fontWeight = FontWeight.SemiBold)
+                            if (day.slots.isEmpty()) {
+                                Text("—", color = Color.Gray)
+                            } else {
+                                day.slots.forEach { slot ->
+                                    Text("${slot.startIso.takeLast(5)} – ${slot.endIso.takeLast(5)}")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
+    var showDialog by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var groupText by remember { mutableStateOf("") }
+    var lead by remember { mutableStateOf(10) }
+
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Локації", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                IconButton(onClick = { showDialog = true }) { Icon(Icons.Default.Add, contentDescription = "Додати") }
+            }
+        }
+        items(state.locations) { loc ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { viewModel.selectLocation(loc.id) },
+            ) {
+                ListItem(
+                    headlineContent = { Text(loc.name) },
+                    supportingContent = {
+                        Text("Група ${loc.groupNumber ?: "?"} · ${loc.region}")
+                    },
+                    trailingContent = {
+                        Row {
+                            if (state.selected?.id == loc.id) Text("✓", color = Color(0xFF43A047))
+                            IconButton(onClick = { viewModel.removeLocation(loc.id) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Видалити")
+                            }
+                        }
+                    },
+                )
+            }
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Нагадування заздалегідь", fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(5, 10, 15, 30).forEach { minutes ->
+                            FilterChip(
+                                selected = lead == minutes,
+                                onClick = {
+                                    lead = minutes
+                                    viewModel.setLeadMinutes(minutes)
+                                },
+                                label = { Text("$minutes хв") },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text("Нова локація") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Назва (дім, офіс)") })
+                    OutlinedTextField(value = groupText, onValueChange = { groupText = it.filter(Char::isDigit).take(2) },
+                        label = { Text("Номер групи (необовʼязково)") })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (name.isNotBlank()) {
+                        viewModel.addLocation(name.trim(), groupText.toIntOrNull())
+                        name = ""; groupText = ""
+                    }
+                    showDialog = false
+                }) { Text("Додати") }
+            },
+            dismissButton = { TextButton(onClick = { showDialog = false }) { Text("Скасувати") } },
+        )
+    }
+}

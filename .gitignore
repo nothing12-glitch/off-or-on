@@ -1,0 +1,18 @@
+# Gradle / Android
+android/.gradle/
+android/**/build/
+android/local.properties
+*.iml
+.idea/
+.kotlin/
+
+# iOS
+ios/Build/
+ios/dd/
+ios/*.xcodeproj
+ios/.build/
+DerivedData/
+
+# Misc
+dist/
+.DS_Store

@@ -1,0 +1,304 @@
+import SwiftUI
+
+@main
+struct OffOrOnApp: App {
+    @StateObject private var viewModel = AppViewModel()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView().environmentObject(viewModel)
+        }
+    }
+}
+
+struct RootView: View {
+    var body: some View {
+        TabView {
+            HomeView()
+                .tabItem { Label("Головна", systemImage: "bolt.fill") }
+            ScheduleView()
+                .tabItem { Label("Графік", systemImage: "calendar") }
+            GroupMapView()
+                .tabItem { Label("Мапа", systemImage: "map.fill") }
+            LocationsView()
+                .tabItem { Label("Локації", systemImage: "location.fill") }
+        }
+    }
+}
+
+struct GroupMapView: View {
+    @EnvironmentObject var vm: AppViewModel
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 6)
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(vm.groupMap.isEmpty
+                         ? "Дані ще не завантажено."
+                         : "Зараз вимкнено груп: \(vm.groupMap.values.filter { $0 == .off }.count) з \(vm.groupMap.count)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    LazyVGrid(columns: columns, spacing: 8) {
+                        ForEach(1...60, id: \.self) { group in
+                            let power = vm.groupMap[group] ?? .unknown
+                            Text("\(group)")
+                                .font(.headline)
+                                .foregroundStyle(.white)
+                                .frame(width: 44, height: 44)
+                                .background(power == .off ? Color.red : power == .on ? Color.green : Color.gray.opacity(0.5), in: Circle())
+                        }
+                    }
+                    HStack(spacing: 16) {
+                        Label("Увімкнено", systemImage: "circle.fill").foregroundStyle(.green)
+                        Label("Вимкнено", systemImage: "circle.fill").foregroundStyle(.red)
+                    }
+                    .font(.caption)
+                    Text("Джерело: YASNO / ДТЕК КЕМ (імовірні відключення)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .padding()
+            }
+            .navigationTitle("Мапа блімаутів")
+            .refreshable { await vm.loadMap() }
+        }
+    }
+}
+
+struct HomeView: View {
+    @EnvironmentObject var vm: AppViewModel
+    @State private var name = ""
+    @State private var groupText = ""
+    @State private var showAdd = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    statusCard
+                }
+                if let errorText = vm.errorText {
+                    Text(errorText).foregroundStyle(.red).font(.footnote)
+                }
+                Section("Сьогодні") {
+                    let slots = vm.todaySlots()
+                    if slots.isEmpty {
+                        Text(vm.selected == nil
+                             ? "Додайте локацію на вкладці «Локації»."
+                             : "Сьогодні відключень за графіком немає.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(Array(slots.enumerated()), id: \.offset) { _, slot in
+                            Label(slot.display, systemImage: "smallcircle.filled.circle")
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                }
+            }
+            .navigationTitle(vm.selected?.name ?? "Off or On?")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        Task { await vm.refresh(force: true) }
+                    } label: {
+                        if vm.loading { ProgressView() }
+                        else { Image(systemName: "arrow.clockwise") }
+                    }
+                }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showAdd = true
+                    } label: { Image(systemName: "plus") }
+                }
+            }
+            .sheet(isPresented: $showAdd) { AddLocationView(name: $name, groupText: $groupText) }
+        }
+    }
+
+    private var statusCard: some View {
+        let state = vm.status?.state ?? .unknown
+        let (text, color): (String, Color) = {
+            switch state {
+            case .off: return ("ВИМКНЕНО", .red)
+            case .on: return ("УВІМКНЕНО", .green)
+            case .unknown: return ("НЕМАЄ ДАНИХ", .gray)
+            }
+        }()
+        return VStack(spacing: 6) {
+            Text(text).font(.title.bold()).foregroundStyle(color)
+            if let description = vm.status?.description {
+                Text(description).font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+    }
+}
+
+struct AddLocationView: View {
+    @EnvironmentObject var vm: AppViewModel
+    @Environment(\.dismiss) private var dismiss
+    @Binding var name: String
+    @Binding var groupText: String
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Назва (дім, офіс)", text: $name)
+                TextField("Номер групи (необовʼязково)", text: $groupText)
+                    #if canImport(UIKit)
+                    .keyboardType(.numberPad)
+                    #endif
+            }
+            .navigationTitle("Нова локація")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Скасувати") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Додати") {
+                        let trimmed = name.trimmingCharacters(in: .whitespaces)
+                        guard !trimmed.isEmpty else { return }
+                        vm.addLocation(name: trimmed, groupNumber: Int(groupText))
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct ScheduleView: View {
+    @EnvironmentObject var vm: AppViewModel
+    @State private var groupFilter: Int?
+
+    var body: some View {
+        NavigationStack {
+            let days = (vm.snapshot?.days ?? []).sorted { $0.dateIso < $1.dateIso }
+            let groups = Array(Set(days.map(\.groupNumber))).sorted()
+            let shown = days.filter { groupFilter == nil || $0.groupNumber == groupFilter }
+            List {
+                Section {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack {
+                            Chip(title: "Всі", selected: groupFilter == nil) { groupFilter = nil }
+                            ForEach(groups, id: \.self) { g in
+                                Chip(title: "Г\(g)", selected: groupFilter == g) { groupFilter = g }
+                            }
+                        }
+                    }
+                }
+                if shown.isEmpty {
+                    Text("Графік ще не завантажено.")
+                } else {
+                    ForEach(Array(shown.enumerated()), id: \.offset) { _, day in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(dayLabel(day.dateIso) + " · Група \(day.groupNumber)")
+                                .font(.headline)
+                            if day.slots.isEmpty {
+                                Text("—").foregroundStyle(.secondary)
+                            } else {
+                                ForEach(Array(day.slots.enumerated()), id: \.offset) { _, slot in
+                                    Text(slot.display)
+                                }
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
+            .navigationTitle("Графік відключень")
+            .refreshable { await vm.refresh(force: true) }
+        }
+    }
+
+    private func dayLabel(_ iso: String) -> String {
+        guard let date = iso.dateValue() else { return iso }
+        return date.formatted(.dateTime.day().month(.abbreviated).weekday(.abbreviated))
+    }
+}
+
+struct Chip: View {
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(selected ? Color.accentColor.opacity(0.25) : Color.gray.opacity(0.12),
+                            in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct LocationsView: View {
+    @EnvironmentObject var vm: AppViewModel
+    @State private var name = ""
+    @State private var groupText = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Stepper(value: Binding(
+                        get: { vm.leadMinutes },
+                        set: { vm.setLead($0) }
+                    ), in: 5...60, step: 5) {
+                        Text("Нагадування заздалегідь: \(vm.leadMinutes) хв")
+                    }
+                }
+                Section("Локації") {
+                    ForEach(vm.locations) { loc in
+                        Button {
+                            vm.select(loc.id)
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(loc.name)
+                                        .foregroundStyle(.primary)
+                                    Text("Група \(loc.groupNumber.map(String.init) ?? "?") · \(loc.region)")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if vm.selected?.id == loc.id {
+                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                                }
+                            }
+                        }
+                    }
+                    .onDelete { indexSet in
+                        for idx in indexSet { vm.removeLocation(vm.locations[idx].id) }
+                    }
+                }
+                Section {
+                    TextField("Назва (дім, офіс)", text: $name)
+                    TextField("Номер групи", text: $groupText)
+                        .keyboardType(.numberPad)
+                    Button("Додати") {
+                        let trimmed = name.trimmingCharacters(in: .whitespaces)
+                        guard !trimmed.isEmpty else { return }
+                        vm.addLocation(name: trimmed, groupNumber: Int(groupText))
+                        name = ""; groupText = ""
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .navigationTitle("Локації")
+        }
+    }
+}
+
+extension String {
+    func dateValue() -> Date? {
+        let df = DateFormatter()
+        df.locale = Locale(identifier: "uk_UA")
+        df.dateFormat = "yyyy-MM-dd"
+        return df.date(from: self)
+    }
+}

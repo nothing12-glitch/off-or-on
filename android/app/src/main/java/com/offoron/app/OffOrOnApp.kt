@@ -1,0 +1,40 @@
+package com.offoron.app
+
+import android.app.Application
+import android.content.Context
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import com.offoron.app.data.LocationStore
+import com.offoron.app.data.ScheduleCache
+import com.offoron.app.data.ScheduleRepository
+import com.offoron.app.data.YasnoSource
+import com.offoron.app.work.RefreshWorker
+import java.util.concurrent.TimeUnit
+
+class OffOrOnApp : Application() {
+
+    lateinit var locationStore: LocationStore
+        private set
+    lateinit var repository: ScheduleRepository
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        locationStore = LocationStore(this)
+        repository = ScheduleRepository(YasnoSource(), ScheduleCache(this))
+
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            RefreshWorker.UNIQUE_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<RefreshWorker>(1, TimeUnit.HOURS).build(),
+        )
+    }
+
+    fun leadMinutes(): Int =
+        getSharedPreferences("settings", Context.MODE_PRIVATE).getInt("lead_minutes", 10)
+
+    fun setLeadMinutes(minutes: Int) {
+        getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putInt("lead_minutes", minutes).apply()
+    }
+}
