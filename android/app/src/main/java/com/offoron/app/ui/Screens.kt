@@ -8,11 +8,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -65,6 +68,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -74,6 +78,34 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 private val localeUk = Locale.forLanguageTag("uk")
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GlassCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    tint: Color? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp)
+    val fill = tint?.copy(alpha = 0.18f) ?: Color(0x14FFFFFF)
+    val base = modifier
+        .clip(shape)
+        .background(fill)
+        .border(1.dp, Color(0x2EFFFFFF), shape)
+    if (onClick == null) {
+        Column(base, content = content)
+    } else {
+        androidx.compose.material3.Surface(
+            onClick = onClick,
+            modifier = base,
+            shape = shape,
+            color = Color.Transparent,
+        ) {
+            Column(content = content)
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,11 +155,12 @@ fun OffOrOnAppRoot(viewModel: MainViewModel) {
 
     if (wide) {
         Scaffold(
+            containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbar) },
             content = { padding ->
                 Row(Modifier.fillMaxSize().padding(padding)) {
                     NavigationRail(
-                        modifier = Modifier.fillMaxHeight(),
+                        modifier = Modifier.fillMaxHeight().background(Color(0x66121821)),
                     ) {
                         tabIcons.forEachIndexed { index, (icon, label) ->
                             NavigationRailItem(
@@ -144,9 +177,10 @@ fun OffOrOnAppRoot(viewModel: MainViewModel) {
         )
     } else {
         Scaffold(
+            containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                NavigationBar {
+                NavigationBar(containerColor = Color(0xCC0D1219)) {
                     tabIcons.forEachIndexed { index, (icon, label) ->
                         NavigationBarItem(
                             selected = tab == index, onClick = { tab = index },
@@ -184,13 +218,13 @@ private fun StatsScreen(viewModel: MainViewModel) {
             return@Column
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Card(Modifier.weight(1f)) {
+            GlassCard(Modifier.weight(1f)) {
                 Column(Modifier.padding(14.dp)) {
                     Text("${totalMin / 60}г ${totalMin % 60}хв", style = MaterialTheme.typography.titleLarge, color = Color(0xFFE53935))
                     Text("загалом вимкнено", style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Card(Modifier.weight(1f)) {
+            GlassCard(Modifier.weight(1f)) {
                 Column(Modifier.padding(14.dp)) {
                     Text("$totalSlots", style = MaterialTheme.typography.titleLarge, color = Color(0xFFEF6C00))
                     Text("відключень", style = MaterialTheme.typography.bodySmall)
@@ -259,7 +293,7 @@ private fun HomeScreen(
         }
         item {
             val power = state.status?.state ?: PowerState.UNKNOWN
-            Card(Modifier.animateContentSize()) {
+            GlassCard(Modifier.animateContentSize()) {
                 AnimatedContent(
                     targetState = power,
                     transitionSpec = { fadeIn(tween(400)) togetherWith fadeOut(tween(200)) },
@@ -293,11 +327,9 @@ private fun HomeScreen(
         }
         viewModel.nextOutageHint()?.let { hint ->
             item {
-                Card(
+                GlassCard(
                     Modifier.fillMaxWidth(),
-                    colors = androidx.compose.material3.CardDefaults.cardColors(
-                        containerColor = Color(0xFFFFF3E0),
-                    ),
+                    tint = Color(0xFFEF6C00),
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Bolt, contentDescription = null, tint = Color(0xFFEF6C00))
@@ -315,7 +347,7 @@ private fun HomeScreen(
             item { Text("Сьогодні відключень за графіком немає.") }
         } else {
             items(today) { slot ->
-                Card(Modifier.fillMaxWidth()) {
+                GlassCard(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Box(
                             Modifier.size(10.dp).align(Alignment.CenterVertically)
@@ -421,7 +453,7 @@ private fun ScheduleScreen(state: HomeUiState) {
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(shown) { day ->
-                    Card(Modifier.fillMaxWidth()) {
+                    GlassCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
                             val date = runCatching { LocalDate.parse(day.dateIso) }.getOrNull()
                             val label = date?.let {
@@ -460,7 +492,7 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
             }
         }
         items(state.locations) { loc ->
-            Card(
+            GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { viewModel.selectLocation(loc.id) },
             ) {
@@ -481,7 +513,7 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
             }
         }
         item {
-            Card(Modifier.fillMaxWidth()) {
+            GlassCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text("Нагадування заздалегідь", fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))

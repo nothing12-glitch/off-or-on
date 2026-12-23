@@ -47,6 +47,8 @@ struct StatisticsView: View {
                             }
                             .frame(height: 180)
                         }
+                        .padding(14)
+                        .glassCard()
                         VStack(alignment: .leading, spacing: 6) {
                             ForEach(stats.reversed()) { day in
                                 HStack {
@@ -62,10 +64,14 @@ struct StatisticsView: View {
                                 Divider()
                             }
                         }
+                        .padding(14)
+                        .glassCard()
                     }
                 }
                 .padding()
             }
+            .scrollContentBackground(.hidden)
+            .background(nightGradient)
             .navigationTitle("Статистика")
         }
     }
@@ -77,6 +83,6 @@ struct StatisticsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemBackground)))
+        .glassCard()
     }
 }

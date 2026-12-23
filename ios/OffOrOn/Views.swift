@@ -30,8 +30,30 @@ struct RootView: View {
                 .frame(maxWidth: 760)
                 .tabItem { Label("Локації", systemImage: "location.fill") }
         }
+        .tint(.orange)
+        .preferredColorScheme(.dark)
     }
 }
+
+extension View {
+    func glassCard(cornerRadius: CGFloat = 18) -> some View {
+        self.background {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(.white.opacity(0.12), lineWidth: 1)
+                )
+        }
+    }
+}
+
+let nightGradient = LinearGradient(
+    colors: [Color(red: 0.04, green: 0.06, blue: 0.09),
+             Color(red: 0.06, green: 0.09, blue: 0.15),
+             Color(red: 0.05, green: 0.07, blue: 0.10)],
+    startPoint: .top, endPoint: .bottom
+)
 
 struct GroupMapView: View {
     @EnvironmentObject var vm: AppViewModel
@@ -67,7 +89,11 @@ struct GroupMapView: View {
                         .foregroundStyle(.secondary)
                 }
                 .padding()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassCard()
             }
+            .scrollContentBackground(.hidden)
+            .background(nightGradient)
             .navigationTitle("Мапа блімаутів")
             .refreshable { await vm.loadMap() }
         }
@@ -96,6 +122,10 @@ struct HomeView: View {
                         Image(systemName: "timer")
                     }
                     .foregroundStyle(.orange)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassCard()
+                    .listRowBackground(Color.clear)
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 Section("Сьогодні") {
@@ -114,6 +144,8 @@ struct HomeView: View {
                 }
             }
             .navigationTitle(vm.selected?.name ?? "Off or On?")
+            .scrollContentBackground(.hidden)
+            .background(nightGradient)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -152,6 +184,8 @@ struct HomeView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
+        .glassCard()
+        .listRowBackground(Color.clear)
         .animation(.spring(duration: 0.5), value: state)
     }
 }
@@ -208,9 +242,11 @@ struct ScheduleView: View {
                             }
                         }
                     }
+                    .listRowBackground(Color.clear)
                 }
                 if shown.isEmpty {
                     Text("Графік ще не завантажено.")
+                        .listRowBackground(Color.clear)
                 } else {
                     ForEach(Array(shown.enumerated()), id: \.offset) { _, day in
                         VStack(alignment: .leading, spacing: 4) {
@@ -224,10 +260,15 @@ struct ScheduleView: View {
                                 }
                             }
                         }
-                        .padding(.vertical, 2)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .glassCard()
+                        .listRowBackground(Color.clear)
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(nightGradient)
             .navigationTitle("Графік відключень")
             .refreshable { await vm.refresh(force: true) }
         }
@@ -271,6 +312,9 @@ struct LocationsView: View {
                     ), in: 5...60, step: 5) {
                         Text("Нагадування заздалегідь: \(vm.leadMinutes) хв")
                     }
+                    .padding(12)
+                    .glassCard()
+                    .listRowBackground(Color.clear)
                 }
                 Section("Локації") {
                     ForEach(vm.locations) { loc in
@@ -289,6 +333,9 @@ struct LocationsView: View {
                                     Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                                 }
                             }
+                            .padding(12)
+                            .glassCard()
+                            .listRowBackground(Color.clear)
                         }
                     }
                     .onDelete { indexSet in
@@ -308,6 +355,8 @@ struct LocationsView: View {
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(nightGradient)
             .navigationTitle("Локації")
         }
     }

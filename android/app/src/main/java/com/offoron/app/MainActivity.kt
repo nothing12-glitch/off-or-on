@@ -6,6 +6,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
@@ -26,12 +28,32 @@ class MainActivity : ComponentActivity() {
             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier) {
-                    val viewModel: MainViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
-                        factory = ViewModelFactory(app)
-                    )
-                    OffOrOnAppRoot(viewModel)
+            MaterialTheme(
+                colorScheme = androidx.compose.material3.darkColorScheme(
+                    primary = androidx.compose.ui.graphics.Color(0xFFFFB74D),
+                    background = androidx.compose.ui.graphics.Color(0xFF0B0F14),
+                    surface = androidx.compose.ui.graphics.Color(0xFF121821),
+                    onBackground = androidx.compose.ui.graphics.Color(0xFFE6E9EC),
+                    onSurface = androidx.compose.ui.graphics.Color(0xFFE6E9EC),
+                ),
+            ) {
+                androidx.compose.foundation.layout.Box(
+                    Modifier.fillMaxSize().background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(
+                                androidx.compose.ui.graphics.Color(0xFF0B0F14),
+                                androidx.compose.ui.graphics.Color(0xFF101826),
+                                androidx.compose.ui.graphics.Color(0xFF0D1219),
+                            ),
+                        ),
+                    ),
+                ) {
+                    Surface(color = androidx.compose.ui.graphics.Color.Transparent) {
+                        val viewModel: MainViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
+                            factory = ViewModelFactory(app)
+                        )
+                        OffOrOnAppRoot(viewModel)
+                    }
                 }
             }
         }
