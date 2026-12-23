@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -46,6 +48,8 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -78,39 +82,18 @@ fun OffOrOnAppRoot(viewModel: MainViewModel) {
     var tab by remember { mutableIntStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            NavigationBar {
-            NavigationBarItem(
-                selected = tab == 0, onClick = { tab = 0 },
-                icon = { Icon(Icons.Outlined.Bolt, contentDescription = null) },
-                label = { Text("Головна") },
-            )
-            NavigationBarItem(
-                selected = tab == 1, onClick = { tab = 1 },
-                icon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
-                label = { Text("Графік") },
-            )
-            NavigationBarItem(
-                selected = tab == 2, onClick = { tab = 2 },
-                icon = { Icon(Icons.Outlined.Map, contentDescription = null) },
-                label = { Text("Мапа") },
-            )
-            NavigationBarItem(
-                selected = tab == 3, onClick = { tab = 3 },
-                icon = { Icon(Icons.Outlined.Insights, contentDescription = null) },
-                label = { Text("Стат.") },
-            )
-            NavigationBarItem(
-                selected = tab == 4, onClick = { tab = 4 },
-                icon = { Icon(Icons.Outlined.LocationOn, contentDescription = null) },
-                label = { Text("Локації") },
-            )
-            }
-        },
-    ) { padding ->
+    val tabIcons = listOf(
+        Icons.Outlined.Bolt to "Головна",
+        Icons.Outlined.CalendarMonth to "Графік",
+        Icons.Outlined.Map to "Мапа",
+        Icons.Outlined.Insights to "Статистика",
+        Icons.Outlined.LocationOn to "Локації",
+    )
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+
+    val content: @Composable (Modifier) -> Unit = { modifier ->
         AnimatedContent(
+            modifier = modifier,
             targetState = tab,
             transitionSpec = {
                 val forward = targetState > initialState
@@ -121,16 +104,60 @@ fun OffOrOnAppRoot(viewModel: MainViewModel) {
             },
             label = "tabs",
         ) { current ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
-                when (current) {
-                    0 -> HomeScreen(state, viewModel, snackbar)
-                    1 -> ScheduleScreen(state)
-                    2 -> GroupMapScreen(state, viewModel)
-                    3 -> StatsScreen(viewModel)
-                    else -> LocationsScreen(state, viewModel)
+            Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier.fillMaxSize()
+                        .widthIn(max = 720.dp),
+                ) {
+                    when (current) {
+                        0 -> HomeScreen(state, viewModel, snackbar)
+                        1 -> ScheduleScreen(state)
+                        2 -> GroupMapScreen(state, viewModel)
+                        3 -> StatsScreen(viewModel)
+                        else -> LocationsScreen(state, viewModel)
+                    }
                 }
             }
         }
+    }
+
+    if (wide) {
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbar) },
+            content = { padding ->
+                Row(Modifier.fillMaxSize().padding(padding)) {
+                    NavigationRail(
+                        modifier = Modifier.fillMaxHeight(),
+                    ) {
+                        tabIcons.forEachIndexed { index, (icon, label) ->
+                            NavigationRailItem(
+                                selected = tab == index,
+                                onClick = { tab = index },
+                                icon = { Icon(icon, contentDescription = null) },
+                                label = { Text(label) },
+                            )
+                        }
+                    }
+                    content(Modifier.weight(1f))
+                }
+            },
+        )
+    } else {
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = {
+                NavigationBar {
+                    tabIcons.forEachIndexed { index, (icon, label) ->
+                        NavigationBarItem(
+                            selected = tab == index, onClick = { tab = index },
+                            icon = { Icon(icon, contentDescription = null) },
+                            label = { Text(if (label == "Статистика") "Стат." else label) },
+                        )
+                    }
+                }
+            },
+            content = { padding -> content(Modifier.padding(padding)) },
+        )
     }
 }
 

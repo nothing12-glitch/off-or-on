@@ -15,14 +15,19 @@ struct RootView: View {
     var body: some View {
         TabView {
             HomeView()
+                .frame(maxWidth: 760)
                 .tabItem { Label("Головна", systemImage: "bolt.fill") }
             ScheduleView()
+                .frame(maxWidth: 760)
                 .tabItem { Label("Графік", systemImage: "calendar") }
             GroupMapView()
+                .frame(maxWidth: 760)
                 .tabItem { Label("Мапа", systemImage: "map.fill") }
             StatisticsView()
+                .frame(maxWidth: 760)
                 .tabItem { Label("Стат.", systemImage: "chart.bar.fill") }
             LocationsView()
+                .frame(maxWidth: 760)
                 .tabItem { Label("Локації", systemImage: "location.fill") }
         }
     }
@@ -31,7 +36,7 @@ struct RootView: View {
 struct GroupMapView: View {
     @EnvironmentObject var vm: AppViewModel
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 6)
+    private let columns = [GridItem(.adaptive(minimum: 56, maximum: 84), spacing: 8)]
 
     var body: some View {
         NavigationStack {
