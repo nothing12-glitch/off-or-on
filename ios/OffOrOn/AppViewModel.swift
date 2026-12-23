@@ -46,7 +46,7 @@ final class AppViewModel: ObservableObject {
         let scheduleResult = await repository.schedule(region: selected.region, forceRefresh: force)
         let mapResult = await repository.groupMap(region: selected.region)
         let freshMap: [String: PowerState]
-        if case .success(let map), !map.isEmpty {
+        if case .success(let map) = mapResult, !map.isEmpty {
             groupMap = map
             freshMap = map
         } else {
