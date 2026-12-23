@@ -2,6 +2,11 @@ package com.offoron.app.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -39,6 +44,8 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -57,6 +64,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,6 +77,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -113,6 +122,11 @@ fun OffOrOnAppRoot(viewModel: MainViewModel) {
     val state by viewModel.state.collectAsState()
     var tab by remember { mutableIntStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
+
+    if (state.showOnboarding) {
+        OnboardingScreen(viewModel)
+        return
+    }
 
     val tabIcons = listOf(
         Icons.Outlined.Bolt to "Головна",
@@ -304,19 +318,29 @@ private fun HomeScreen(
                         PowerState.ON -> "УВІМКНЕНО" to Color(0xFF43A047)
                         PowerState.UNKNOWN -> "НЕМАЄ ДАНИХ" to Color.Gray
                     }
+                    val pulse = rememberInfiniteTransition(label = "pulse")
+                    val glow by pulse.animateFloat(
+                        0.3f, 1f,
+                        infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                        label = "glow",
+                    )
                     Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(contentAlignment = Alignment.Center) {
                             Box(
-                                Modifier.size(12.dp)
-                                    .background(color, CircleShape)
-                                    .then(
-                                        if (target == PowerState.OFF)
-                                            Modifier.padding(0.dp) else Modifier
-                                    ),
+                                Modifier.size(96.dp).background(
+                                    Brush.radialGradient(listOf(color.copy(alpha = 0.45f * glow), Color.Transparent)),
+                                    CircleShape,
+                                ),
                             )
-                            Spacer(Modifier.size(10.dp))
-                            Text(label, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = color)
+                            Icon(
+                                Icons.Filled.Lightbulb,
+                                contentDescription = null,
+                                tint = color,
+                                modifier = Modifier.size(44.dp),
+                            )
                         }
+                        Spacer(Modifier.height(8.dp))
+                        Text(label, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = color)
                         state.status?.description?.let {
                             Spacer(Modifier.height(6.dp))
                             Text(it, style = MaterialTheme.typography.bodyMedium)
@@ -370,15 +394,29 @@ private fun HomeScreen(
 @Composable
 private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
     val groups = (1..60).toList()
+    var region by remember { mutableStateOf("kyiv") }
     val offCount = state.groupMap.values.count { it == PowerState.OFF }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Мапа блімаутів", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                IconButton(onClick = { viewModel.loadMap() }) {
+                IconButton(onClick = { viewModel.loadMap(region) }) {
                     Icon(Icons.Default.Refresh, contentDescription = "Оновити")
                 }
             }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = region == "kyiv", onClick = {
+                    region = "kyiv"; viewModel.loadMap("kyiv")
+                }, label = { Text("Київ") })
+                FilterChip(selected = region == "dnipro", onClick = {
+                    region = "dnipro"; viewModel.loadMap("dnipro")
+                }, label = { Text("Дніпро") })
+            }
+            Spacer(Modifier.height(10.dp))
+            LocationMapCard(state.locations, state.groupMap, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(10.dp))
         }
         item {
             Text(
@@ -510,6 +548,20 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
                         }
                     },
                 )
+            }
+        }
+        item {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.NotificationsActive, contentDescription = null, tint = Color(0xFFEF6C00))
+                    Spacer(Modifier.size(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Сповіщення «вимкнули / повернули»", fontWeight = FontWeight.SemiBold)
+                        Text("Миттєво, коли світло зникає або повертається",
+                            style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    }
+                    Switch(checked = state.alertsEnabled, onCheckedChange = { viewModel.setAlerts(it) })
+                }
             }
         }
         item {

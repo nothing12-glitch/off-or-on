@@ -1,0 +1,489 @@
+<svg width="2560" height="950" viewBox="0 0 2560 950" xmlns="http://www.w3.org/2000/svg" font-family="Inter, 'Segoe UI', sans-serif">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#070B14"/>
+      <stop offset="0.55" stop-color="#0B1220"/>
+      <stop offset="1" stop-color="#070B14"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1A2236"/>
+      <stop offset="1" stop-color="#121A2B"/>
+    </linearGradient>
+    <radialGradient id="bulbGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFD60A" stop-opacity="0.85"/>
+      <stop offset="0.45" stop-color="#FFC93C" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#FFC93C" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ringGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.75" stop-color="#FFC93C" stop-opacity="0"/>
+      <stop offset="0.9" stop-color="#FFC93C" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#FFC93C" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="heroSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#101A33"/>
+      <stop offset="1" stop-color="#0A101F"/>
+    </linearGradient>
+
+    <!-- lightbulb symbol, centered at 0,0 -->
+    <g id="bulb">
+      <circle cx="0" cy="-10" r="26" fill="#FFD60A"/>
+      <circle cx="0" cy="-10" r="26" fill="none" stroke="#F5A800" stroke-width="2"/>
+      <path d="M -10 12 Q -10 22 -8 26 L 8 26 Q 10 22 10 12" fill="#E8ECF4" opacity="0.9"/>
+      <rect x="-9" y="26" width="18" height="5" rx="2" fill="#9AA4B8"/>
+      <rect x="-7" y="33" width="14" height="4" rx="2" fill="#9AA4B8"/>
+      <rect x="-5" y="39" width="10" height="4" rx="2" fill="#7A8498"/>
+      <path d="M -6 -6 Q 0 -18 6 -6" fill="none" stroke="#B8860B" stroke-width="2.5" opacity="0.6"/>
+      <g stroke="#FFD60A" stroke-width="3" stroke-linecap="round">
+        <line x1="0" y1="-52" x2="0" y2="-42"/>
+        <line x1="-26" y1="-40" x2="-20" y2="-33"/>
+        <line x1="26" y1="-40" x2="20" y2="-33"/>
+        <line x1="-38" y1="-14" x2="-30" y2="-12"/>
+        <line x1="38" y1="-14" x2="30" y2="-12"/>
+      </g>
+    </g>
+
+    <!-- city silhouette strip -->
+    <g id="city" fill="#050810">
+      <path d="M0 60 L0 30 L14 30 L14 42 L26 42 L26 18 L40 18 L40 34 L52 34 L52 10 L60 10 L60 26 L74 26 L74 44 L86 44 L86 22 L100 22 L100 38 L112 38 L112 14 L124 14 L124 30 L138 30 L138 48 L150 48 L150 26 L164 26 L164 42 L176 42 L176 16 L188 16 L188 34 L200 34 L200 52 L214 52 L214 28 L228 28 L228 44 L240 44 L240 60 Z"/>
+    </g>
+    <g id="windows" fill="#FFC93C">
+      <rect x="30" y="24" width="4" height="5" opacity="0.9"/>
+      <rect x="55" y="16" width="4" height="5" opacity="0.7"/>
+      <rect x="78" y="30" width="4" height="5" opacity="0.9"/>
+      <rect x="104" y="28" width="4" height="5" opacity="0.6"/>
+      <rect x="116" y="20" width="4" height="5" opacity="0.9"/>
+      <rect x="154" y="32" width="4" height="5" opacity="0.7"/>
+      <rect x="179" y="22" width="4" height="5" opacity="0.9"/>
+      <rect x="218" y="34" width="4" height="5" opacity="0.8"/>
+    </g>
+
+    <!-- icons -->
+    <g id="ic-home" fill="currentColor"><path d="M12 3 L21 10.5 L19.2 10.5 L19.2 20 L14.4 20 L14.4 14 L9.6 14 L9.6 20 L4.8 20 L4.8 10.5 L3 10.5 Z"/></g>
+    <g id="ic-cal" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5.5" width="16" height="15" rx="2.5"/><line x1="4" y1="10" x2="20" y2="10"/><line x1="8.5" y1="3" x2="8.5" y2="7"/><line x1="15.5" y1="3" x2="15.5" y2="7"/></g>
+    <g id="ic-bell" fill="currentColor"><path d="M12 3 Q7 3 7 9 L7 14 L5 17 L19 17 L17 14 L17 9 Q17 3 12 3 Z M9.5 19 Q12 22 14.5 19 Z"/></g>
+    <g id="ic-chart" fill="currentColor"><rect x="4" y="13" width="4" height="8" rx="1"/><rect x="10" y="8" width="4" height="13" rx="1"/><rect x="16" y="4" width="4" height="17" rx="1"/></g>
+    <g id="ic-gear" fill="currentColor"><path d="M12 8.5 A3.5 3.5 0 1 0 12 15.5 A3.5 3.5 0 1 0 12 8.5 M12 2 L13.6 4.6 L16.6 4 L17 7.1 L20 8 L18.8 10.8 L21 13 L18.4 14.6 L19 17.6 L15.9 18 L15 21 L12.2 19.8 L9.4 21 L8.5 18 L5.4 17.6 L6 14.6 L3.4 13 L5.6 10.8 L4.4 8 L7.4 7.1 L7.8 4 L10.8 4.6 Z" fill-rule="evenodd"/></g>
+    <g id="ic-pin" fill="currentColor"><path d="M12 2 Q6 2 6 8.5 Q6 14 12 22 Q18 14 18 8.5 Q18 2 12 2 M12 6 A2.8 2.8 0 1 0 12 11.6 A2.8 2.8 0 1 0 12 6" fill-rule="evenodd"/></g>
+    <g id="ic-clock" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7 L12 12 L15.5 14.5"/></g>
+    <g id="ic-info" fill="currentColor"><circle cx="12" cy="12" r="9.5"/><rect x="11" y="10" width="2" height="7.5" rx="1" fill="#0B1220"/><circle cx="12" cy="7" r="1.4" fill="#0B1220"/></g>
+    <g id="ic-map" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7 L9 5 L15 7 L21 5 L21 17 L15 19 L9 17 L3 19 Z"/><line x1="9" y1="5" x2="9" y2="17"/><line x1="15" y1="7" x2="15" y2="19"/></g>
+    <g id="ic-check" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 L10 17.5 L19 7"/></g>
+    <g id="ic-tg" fill="currentColor"><path d="M3 11.5 L21 4 L18.5 20 L12 15.5 L9 18.5 L8.4 14.6 L16 8.5 L6.5 13 Z"/></g>
+  </defs>
+
+  <rect width="2560" height="950" fill="#04060C"/>
+
+  <!-- ============ PHONE 1: HOME ============ -->
+  <g transform="translate(40,40)">
+    <rect x="-8" y="-8" width="406" height="860" rx="56" fill="#1A1F2E"/>
+    <rect width="390" height="844" rx="48" fill="url(#bgGrad)"/>
+    <path d="M0 480 L390 480 L390 796 Q390 844 342 844 L48 844 Q0 844 0 796 Z" fill="url(#heroSky)" opacity="0.7"/>
+    <use href="#city" transform="translate(75,600) scale(1.1)"/>
+    <use href="#windows" transform="translate(75,600) scale(1.1)"/>
+    <circle cx="195" cy="470" r="9" fill="#FFC93C" opacity="0.25"/>
+
+    <text x="28" y="66" fill="#E8ECF4" font-size="16" font-weight="600">9:41</text>
+    <g transform="translate(300,48) scale(0.8)" color="#E8ECF4"><path d="M2 16 L6 16 L6 20 L2 20 Z M8 12 L12 12 L12 20 L8 20 Z M14 8 L18 8 L18 20 L14 20 Z" fill="#E8ECF4"/></g>
+    <rect x="344" y="52" width="26" height="13" rx="3" fill="none" stroke="#E8ECF4" stroke-width="1.4"/>
+    <rect x="346" y="54" width="18" height="9" rx="1.5" fill="#4ADE80"/>
+
+    <use href="#ic-bolt" x="24" y="92"/>
+    <path d="M38 96 L28 114 L35 114 L31 130 L45 110 L37 110 L43 96 Z" fill="#FFD60A"/>
+    <text x="58" y="122" fill="#E8ECF4" font-size="26" font-weight="800">Off or On?</text>
+    <g transform="translate(322,96) scale(1.15)" color="#8A94A8"><use href="#ic-gear"/></g>
+
+    <circle cx="195" cy="290" r="105" fill="url(#bulbGlow)"/>
+    <circle cx="195" cy="290" r="78" fill="none" stroke="url(#ringGlow)" stroke-width="10"/>
+    <use href="#bulb" transform="translate(195,288) scale(1.35)"/>
+
+    <text x="195" y="440" fill="#E8ECF4" font-size="34" font-weight="800" text-anchor="middle">Є світло!</text>
+    <text x="195" y="470" fill="#8A94A8" font-size="15" text-anchor="middle">Сміливо користуйтесь електроенергією 😊</text>
+
+    <g transform="translate(24,510)">
+      <rect width="342" height="86" rx="20" fill="url(#cardGrad)" stroke="#232C42"/>
+      <g transform="translate(18,31) scale(1)" color="#8A94A8"><use href="#ic-clock"/></g>
+      <text x="56" y="34" fill="#8A94A8" font-size="14">До наступного відключення:</text>
+      <text x="56" y="66" fill="#FFC93C" font-size="26" font-weight="800">2 год 17 хв</text>
+      <path d="M312 36 L322 43 L312 50" fill="none" stroke="#8A94A8" stroke-width="2" stroke-linecap="round"/>
+    </g>
+
+    <g transform="translate(24,610)">
+      <rect width="342" height="70" rx="20" fill="url(#cardGrad)" stroke="#232C42"/>
+      <g transform="translate(16,24) scale(0.95)" color="#FFC93C"><use href="#ic-pin"/></g>
+      <text x="52" y="32" fill="#E8ECF4" font-size="17" font-weight="700">Рогатин</text>
+      <text x="52" y="54" fill="#8A94A8" font-size="12">Івано-Франківська область</text>
+      <rect x="252" y="22" width="74" height="28" rx="14" fill="#232C42"/>
+      <text x="270" y="41" fill="#E8ECF4" font-size="13" font-weight="600">Група 1</text>
+      <path d="M312 33 L316 37 L320 33" fill="none" stroke="#8A94A8" stroke-width="1.6" stroke-linecap="round"/>
+    </g>
+
+    <g transform="translate(24,694)">
+      <rect width="342" height="70" rx="20" fill="url(#cardGrad)" stroke="#232C42"/>
+      <g transform="translate(16,24) scale(0.9)" color="#8A94A8"><use href="#ic-chart"/></g>
+      <text x="52" y="30" fill="#8A94A8" font-size="13">Сьогодні без світла:</text>
+      <text x="52" y="54" fill="#E8ECF4" font-size="18" font-weight="800">1 год 45 хв</text>
+      <polyline points="238,54 254,44 268,48 284,34 300,38 316,24" fill="none" stroke="#4ADE80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <g transform="translate(0,780)">
+      <rect width="390" height="64" fill="#0B1220" opacity="0.95"/>
+      <line x1="0" y1="0" x2="390" y2="0" stroke="#1A2236"/>
+      <g transform="translate(40,10) scale(0.95)" color="#FFC93C"><use href="#ic-home"/></g>
+      <text x="60" y="44" fill="#FFC93C" font-size="11" font-weight="700" text-anchor="middle">Головна</text>
+      <g transform="translate(128,10) scale(0.95)" color="#8A94A8"><use href="#ic-cal"/></g>
+      <text x="148" y="44" fill="#8A94A8" font-size="11" text-anchor="middle">Графік</text>
+      <g transform="translate(216,10) scale(0.95)" color="#8A94A8"><use href="#ic-bell"/></g>
+      <circle cx="234" cy="12" r="8" fill="#EF5350"/>
+      <text x="234" y="16" fill="#FFFFFF" font-size="10" font-weight="700" text-anchor="middle">1</text>
+      <text x="236" y="44" fill="#8A94A8" font-size="11" text-anchor="middle">Сповіщення</text>
+      <g transform="translate(304,10) scale(0.95)" color="#8A94A8"><use href="#ic-chart"/></g>
+      <text x="324" y="44" fill="#8A94A8" font-size="11" text-anchor="middle">Статистика</text>
+    </g>
+  </g>
+
+  <!-- ============ PHONE 2: SCHEDULE ============ -->
+  <g transform="translate(470,40)">
+    <rect x="-8" y="-8" width="406" height="860" rx="56" fill="#1A1F2E"/>
+    <rect width="390" height="844" rx="48" fill="url(#bgGrad)"/>
+
+    <text x="28" y="66" fill="#E8ECF4" font-size="16" font-weight="600">9:41</text>
+    <path d="M28 116 L38 106 L28 96" fill="none" stroke="#E8ECF4" stroke-width="2.5" stroke-linecap="round"/>
+    <text x="56" y="114" fill="#E8ECF4" font-size="22" font-weight="800">Графік відключень</text>
+
+    <g transform="translate(24,146)">
+      <rect width="110" height="42" rx="21" fill="#FFC93C"/>
+      <text x="55" y="27" fill="#0B1220" font-size="15" font-weight="700" text-anchor="middle">Сьогодні</text>
+      <rect x="122" width="100" height="42" rx="21" fill="#151C2C" stroke="#232C42"/>
+      <text x="172" y="27" fill="#8A94A8" font-size="15" text-anchor="middle">Завтра</text>
+      <rect x="234" width="120" height="42" rx="21" fill="#151C2C" stroke="#232C42"/>
+      <text x="294" y="27" fill="#8A94A8" font-size="15" text-anchor="middle">Післязавтра</text>
+    </g>
+
+    <line x1="44" y1="220" x2="44" y2="590" stroke="#232C42" stroke-width="3"/>
+    <g transform="translate(24,214)">
+      <circle cx="20" cy="34" r="8" fill="#0B1220" stroke="#8A94A8" stroke-width="3"/>
+      <rect x="44" width="300" height="70" rx="18" fill="url(#cardGrad)" stroke="#232C42"/>
+      <text x="64" y="32" fill="#E8ECF4" font-size="19" font-weight="700">00:00 — 02:00</text>
+      <text x="64" y="56" fill="#8A94A8" font-size="13">Відключення</text>
+      <rect x="196" y="20" width="88" height="30" rx="15" fill="#232C42"/>
+      <text x="210" y="40" fill="#8A94A8" font-size="12" font-weight="600">Завершено ✓</text>
+    </g>
+    <g transform="translate(24,302)">
+      <circle cx="20" cy="34" r="9" fill="#FFC93C"/>
+      <rect x="44" width="300" height="70" rx="18" fill="#1A2236" stroke="#FFC93C" stroke-width="1.8"/>
+      <text x="64" y="32" fill="#E8ECF4" font-size="19" font-weight="700">02:00 — 04:00</text>
+      <text x="64" y="56" fill="#FFC93C" font-size="13" font-weight="700">Є світло</text>
+      <rect x="200" y="20" width="84" height="30" rx="15" fill="#123524"/>
+      <text x="212" y="40" fill="#4ADE80" font-size="12" font-weight="700">Активно ✓</text>
+    </g>
+    <g transform="translate(24,390)">
+      <circle cx="20" cy="34" r="8" fill="#0B1220" stroke="#8A94A8" stroke-width="3"/>
+      <rect x="44" width="300" height="70" rx="18" fill="url(#cardGrad)" stroke="#232C42"/>
+      <text x="64" y="32" fill="#E8ECF4" font-size="19" font-weight="700">04:00 — 06:00</text>
+      <text x="64" y="56" fill="#8A94A8" font-size="13">Відключення</text>
+    </g>
+    <g transform="translate(24,478)">
+      <circle cx="20" cy="34" r="9" fill="#FFC93C"/>
+      <rect x="44" width="300" height="70" rx="18" fill="url(#cardGrad)" stroke="#232C42"/>
+      <text x="64" y="32" fill="#E8ECF4" font-size="19" font-weight="700">06:00 — 08:00</text>
+      <text x="64" y="56" fill="#FFC93C" font-size="13" font-weight="700">Є світло</text>
+    </g>
+    <g transform="translate(24,566)">
+      <circle cx="20" cy="34" r="9" fill="#FFC93C"/>
+      <rect x="44" width="300" height="70" rx="18" fill="url(#cardGrad)" stroke="#232C42"/>
+      <text x="64" y="32" fill="#E8ECF4" font-size="19" font-weight="700">08:00 — 10:00</text>
+      <text x="64" y="56" fill="#FFC93C" font-size="13" font-weight="700">Є світло</text>
+    </g>
+    <g transform="translate(24,654)">
+      <circle cx="20" cy="34" r="8" fill="#0B1220" stroke="#8A94A8" stroke-width="3"/>
+      <rect x="44" width="300" height="70" rx="18" fill="url(#cardGrad)" stroke="#232C42"/>
+      <text x="64" y="32" fill="#E8ECF4" font-size="19" font-weight="700">10:00 — 12:00</text>
+      <text x="64" y="56" fill="#FFC93C" font-size="13" font-weight="700">Є світло</text>
+    </g>
+
+    <g transform="translate(24,742)">
+      <rect width="342" height="52" rx="16" fill="#12203A" stroke="#1E3A5F"/>
+      <g transform="translate(14,14) scale(1)" color="#4D9FFF"><use href="#ic-info"/></g>
+      <text x="48" y="24" fill="#9FB8D8" font-size="12">Графік може змінюватись</text>
+      <text x="48" y="42" fill="#9FB8D8" font-size="12">через ситуацію в енергосистемі.</text>
+    </g>
+
+    <g transform="translate(0,780)">
+      <rect width="390" height="64" fill="#0B1220" opacity="0.95"/>
+      <line x1="0" y1="0" x2="390" y2="0" stroke="#1A2236"/>
+      <g transform="translate(40,10) scale(0.95)" color="#8A94A8"><use href="#ic-home"/></g>
+      <text x="60" y="44" fill="#8A94A8" font-size="11" text-anchor="middle">Головна</text>
+      <g transform="translate(128,10) scale(0.95)" color="#FFC93C"><use href="#ic-cal"/></g>
+      <text x="148" y="44" fill="#FFC93C" font-size="11" font-weight="700" text-anchor="middle">Графік</text>
+      <g transform="translate(216,10) scale(0.95)" color="#8A94A8"><use href="#ic-bell"/></g>
+      <circle cx="234" cy="12" r="8" fill="#EF5350"/>
+      <text x="234" y="16" fill="#FFFFFF" font-size="10" font-weight="700" text-anchor="middle">1</text>
+      <text x="236" y="44" fill="#8A94A8" font-size="11" text-anchor="middle">Сповіщення</text>
+      <g transform="translate(304,10) scale(0.95)" color="#8A94A8"><use href="#ic-chart"/></g>
+      <text x="324" y="44" fill="#8A94A8" font-size="11" text-anchor="middle">Статистика</text>
+    </g>
+  </g>
+
+  <!-- ============ PHONE 3: SETTINGS ============ -->
+  <g transform="translate(900,40)">
+    <rect x="-8" y="-8" width="406" height="860" rx="56" fill="#1A1F2E"/>
+    <rect width="390" height="844" rx="48" fill="url(#bgGrad)"/>
+
+    <text x="28" y="66" fill="#E8ECF4" font-size="16" font-weight="600">9:41</text>
+    <g transform="translate(24,92) scale(1.15)" color="#8A94A8"><use href="#ic-gear"/></g>
+    <text x="58" y="114" fill="#E8ECF4" font-size="22" font-weight="800">Налаштування</text>
+
+    <g transform="translate(24,140)">
+      <rect width="342" height="118" rx="20" fill="url(#cardGrad)" stroke="#232C42"/>
+      <g transform="translate(16,16) scale(0.95)" color="#FFC93C"><use href="#ic-pin"/></g>
+      <text x="52" y="36" fill="#E8ECF4" font-size="16">Ваш регіон</text>
+      <text x="252" y="36" fill="#8A94A8" font-size="15" font-weight="600">Рогатин</text>
+      <path d="M322 24 L330 31 L322 38" fill="none" stroke="#8A94A8" stroke-width="2" stroke-linecap="round"/>
+      <line x1="16" y1="59" x2="326" y2="59" stroke="#232C42"/>
+      <g transform="translate(16,76) scale(0.95)" color="#4D9FFF"><path d="M6 4 L18 4 L18 16 L6 16 Z M12 1 L12 4 M12 16 L12 19 M1 12 L6 12 M18 12 L23 12 M10 8 L14 8 L14 12 L10 12 Z" fill="none" stroke="#4D9FFF" stroke-width="1.8"/></g>
+      <text x="52" y="96" fill="#E8ECF4" font-size="16">Група відключень</text>
+      <text x="258" y="96" fill="#8A94A8" font-size="15" font-weight="600">Група 1</text>
+      <path d="M322 84 L330 91 L322 98" fill="none" stroke="#8A94A8" stroke-width="2" stroke-linecap="round"/>
+    </g>
+
+    <g transform="translate(24,276)">
+      <rect width="342" height="158" rx="20" fill="url(#cardGrad)" stroke="#232C42"/>
+      <g transform="translate(16,16) scale(1)" color="#FFC93C"><use href="#ic-bell"/></g>
+      <text x="52" y="34" fill="#E8ECF4" font-size="17" font-weight="700">Сповіщення</text>
+      <text x="16" y="72" fill="#B8C2D8" font-size="14">Сповіщення про відключення</text>
+      <rect x="282" y="56" width="46" height="26" rx="13" fill="#FFC93C"/>
+      <circle cx="315" cy="69" r="10" fill="#0B1220"/>
+      <text x="16" y="116" fill="#B8C2D8" font-size="14">Сповіщення про зміни</text>
+      <text x="16" y="136" fill="#B8C2D8" font-size="14">у графіку</text>
+      <rect x="282" y="100" width="46" height="26" rx="13" fill="#FFC93C"/>
+      <circle cx="315" cy="113" r="10" fill="#0B1220"/>
+    </g>
+
+    <g transform="translate(24,452)">
+      <rect width="342" height="150" rx="20" fill="url(#cardGrad)" stroke="#232C42"/>
+      <g transform="translate(16,16) scale(1)" color="#4D9FFF"><path d="M12 3 Q4 3 4 11 Q4 17 10 17 Q12 17 12 15 Q12 13 14 13 L18 13 Q21 13 21 9 Q21 3 12 3 M8.5 9 A1.5 1.5 0 1 0 8.5 12 A1.5 1.5 0 1 0 8.5 9 M12.5 6.5 A1.5 1.5 0 1 0 12.5 9.5 A1.5 1.5 0 1 0 12.5 6.5 M16.5 8 A1.5 1.5 0 1 0 16.5 11 A1.5 1.5 0 1 0 16.5 8" fill="#4D9FFF"/></g>
+      <text x="52" y="34" fill="#E8ECF4" font-size="17" font-weight="700">Тема оформлення</text>
+      <circle cx="26" cy="72" r="10" fill="none" stroke="#8A94A8" stroke-width="1.6"/>
+      <path d="M42 66 L42 78 M36 72 L48 72 M37.8 67.8 L46.2 76.2 M46.2 67.8 L37.8 76.2" stroke="#8A94A8" stroke-width="1.4" stroke-linecap="round"/>
+      <text x="60" y="77" fill="#B8C2D8" font-size="15">Світла тема</text>
+      <circle cx="26" cy="116" r="10" fill="none" stroke="#8A94A8" stroke-width="1.6"/>
+      <circle cx="26" cy="116" r="5" fill="#FFC93C"/>
+      <path d="M46 110 Q40 110 40 117 Q40 123 46 122 Q42 119 42 116 Q42 112 46 110 Z" fill="#8A94A8"/>
+      <text x="60" y="121" fill="#B8C2D8" font-size="15">Темна тема</text>
+    </g>
+
+    <g transform="translate(24,620)">
+      <rect width="342" height="150" rx="20" fill="url(#cardGrad)" stroke="#232C42"/>
+      <g transform="translate(16,16) scale(1)" color="#8A94A8"><use href="#ic-info"/></g>
+      <text x="52" y="34" fill="#E8ECF4" font-size="17" font-weight="700">Про програму</text>
+      <rect x="16" y="52" width="40" height="40" rx="10" fill="#151C2C" stroke="#232C42"/>
+      <path d="M40 58 L30 76 L37 76 L33 90 L47 70 L39 70 L45 58 Z" fill="#FFD60A"/>
+      <text x="70" y="70" fill="#E8ECF4" font-size="15" font-weight="700">Off or On?</text>
+      <text x="70" y="90" fill="#8A94A8" font-size="12">Версія 1.0.0</text>
+      <path d="M312 66 L320 73 L312 80" fill="none" stroke="#8A94A8" stroke-width="2" stroke-linecap="round"/>
+      <rect x="150" y="104" width="176" height="34" rx="17" fill="#232C42"/>
+      <g transform="translate(164,110) scale(0.85)" color="#E8ECF4"><use href="#ic-tg"/></g>
+      <text x="190" y="126" fill="#E8ECF4" font-size="13" font-weight="600">Написати нам</text>
+    </g>
+
+    <g transform="translate(0,780)">
+      <rect width="390" height="64" fill="#0B1220" opacity="0.95"/>
+      <line x1="0" y1="0" x2="390" y2="0" stroke="#1A2236"/>
+      <g transform="translate(40,10) scale(0.95)" color="#8A94A8"><use href="#ic-home"/></g>
+      <text x="60" y="44" fill="#8A94A8" font-size="11" text-anchor="middle">Головна</text>
+      <g transform="translate(128,10) scale(0.95)" color="#8A94A8"><use href="#ic-cal"/></g>
+      <text x="148" y="44" fill="#8A94A8" font-size="11" text-anchor="middle">Графік</text>
+      <g transform="translate(216,10) scale(0.95)" color="#8A94A8"><use href="#ic-bell"/></g>
+      <circle cx="234" cy="12" r="8" fill="#EF5350"/>
+      <text x="234" y="16" fill="#FFFFFF" font-size="10" font-weight="700" text-anchor="middle">1</text>
+      <text x="236" y="44" fill="#8A94A8" font-size="11" text-anchor="middle">Сповіщення</text>
+      <g transform="translate(304,10) scale(0.95)" color="#FFC93C"><use href="#ic-chart"/></g>
+      <text x="324" y="44" fill="#FFC93C" font-size="11" font-weight="700" text-anchor="middle">Статистика</text>
+    </g>
+  </g>
+
+  <!-- ============ IPAD DASHBOARD ============ -->
+  <g transform="translate(1330,55)">
+    <rect x="-10" y="-10" width="1210" height="860" rx="46" fill="#1A1F2E"/>
+    <rect width="1190" height="840" rx="36" fill="url(#bgGrad)"/>
+    <path d="M0 620 L1190 620 L1190 804 Q1190 840 1154 840 L36 840 Q0 840 0 804 Z" fill="url(#heroSky)" opacity="0.6"/>
+    <use href="#city" transform="translate(700,585) scale(2.05)"/>
+    <use href="#windows" transform="translate(700,585) scale(2.05)"/>
+    <path d="M0 812 Q300 780 600 812 T1190 800 L1190 840 L0 840 Z" fill="#123524" opacity="0.5"/>
+    <path d="M0 826 Q300 800 600 826 T1190 818" fill="none" stroke="#4D9FFF" stroke-width="3" opacity="0.6"/>
+    <path d="M0 834 Q300 810 600 834 T1190 826" fill="none" stroke="#FFC93C" stroke-width="3" opacity="0.7"/>
+
+    <!-- sidebar -->
+    <rect x="16" y="16" width="220" height="808" rx="24" fill="#0E1526" stroke="#1A2236"/>
+    <path d="M120 60 L100 100 L114 100 L104 128 L132 88 L116 88 L128 60 Z" fill="#FFD60A"/>
+    <text x="126" y="170" fill="#E8ECF4" font-size="21" font-weight="800" text-anchor="middle">Off or On?</text>
+
+    <g transform="translate(36,210)">
+      <rect width="180" height="52" rx="26" fill="#FFC93C"/>
+      <g transform="translate(14,14) scale(1)" color="#0B1220"><use href="#ic-home"/></g>
+      <text x="52" y="33" fill="#0B1220" font-size="16" font-weight="700">Головна</text>
+    </g>
+    <g transform="translate(36,278)">
+      <rect width="180" height="52" rx="26" fill="transparent"/>
+      <g transform="translate(14,14) scale(1)" color="#8A94A8"><use href="#ic-cal"/></g>
+      <text x="52" y="33" fill="#B8C2D8" font-size="16">Графік</text>
+    </g>
+    <g transform="translate(36,346)">
+      <g transform="translate(14,14) scale(1)" color="#8A94A8"><use href="#ic-bell"/></g>
+      <circle cx="34" cy="16" r="9" fill="#EF5350"/>
+      <text x="34" y="20" fill="#FFFFFF" font-size="11" font-weight="700" text-anchor="middle">2</text>
+      <text x="52" y="33" fill="#B8C2D8" font-size="16">Сповіщення</text>
+    </g>
+    <g transform="translate(36,414)">
+      <g transform="translate(14,14) scale(1)" color="#8A94A8"><use href="#ic-chart"/></g>
+      <text x="52" y="33" fill="#B8C2D8" font-size="16">Статистика</text>
+    </g>
+    <g transform="translate(36,482)">
+      <g transform="translate(14,14) scale(1)" color="#8A94A8"><use href="#ic-gear"/></g>
+      <text x="52" y="33" fill="#B8C2D8" font-size="16">Налаштування</text>
+    </g>
+    <g transform="translate(36,550)">
+      <g transform="translate(14,14) scale(1)" color="#8A94A8"><use href="#ic-info"/></g>
+      <text x="52" y="33" fill="#B8C2D8" font-size="16">Про програму</text>
+    </g>
+    <g transform="translate(36,720)">
+      <rect width="180" height="88" rx="20" fill="#151C2C" stroke="#232C42"/>
+      <path d="M90 22 Q84 14 78 20 Q74 25 90 38 Q106 25 102 20 Q96 14 90 22" fill="none" stroke="#B8C2D8" stroke-width="2"/>
+      <text x="90" y="58" fill="#B8C2D8" font-size="12" text-anchor="middle">Разом до світла!</text>
+      <rect x="66" y="66" width="48" height="10" fill="#4D9FFF"/>
+      <rect x="66" y="76" width="48" height="10" fill="#FFC93C"/>
+    </g>
+
+    <!-- top controls -->
+    <g transform="translate(850,36)">
+      <rect width="200" height="44" rx="22" fill="#0E1526" stroke="#1A2236"/>
+      <g transform="translate(14,10) scale(1)" color="#FFC93C"><use href="#ic-pin"/></g>
+      <text x="46" y="28" fill="#E8ECF4" font-size="15" font-weight="600">Рогатин</text>
+      <path d="M168 20 L175 27 L182 20" fill="none" stroke="#8A94A8" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(1066,36)">
+      <rect width="108" height="44" rx="22" fill="#0E1526" stroke="#1A2236"/>
+      <circle cx="30" cy="22" r="10" fill="transparent"/>
+      <path d="M30 12 L30 14 M30 30 L30 32 M20 22 L22 22 M38 22 L40 22 M23 15 L24.5 16.5 M35.5 27.5 L37 29 M37 15 L35.5 16.5 M24.5 27.5 L23 29" stroke="#8A94A8" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="30" cy="22" r="5" fill="#8A94A8"/>
+      <rect x="56" y="8" width="44" height="28" rx="14" fill="#151C2C" stroke="#232C42"/>
+      <circle cx="86" cy="22" r="11" fill="#FFC93C"/>
+      <path d="M90 16 Q84 16 84 22 Q84 28 90 27 Q86 25 86 22 Q86 18 90 16 Z" fill="#0B1220"/>
+    </g>
+
+    <!-- hero banner -->
+    <g transform="translate(260,100)">
+      <rect width="914" height="210" rx="28" fill="#0D1526" stroke="#1A2236"/>
+      <use href="#city" transform="translate(560,120) scale(1.45)"/>
+      <use href="#windows" transform="translate(560,120) scale(1.45)"/>
+      <circle cx="130" cy="105" r="95" fill="url(#bulbGlow)"/>
+      <use href="#bulb" transform="translate(130,100) scale(1.5)"/>
+      <text x="255" y="66" fill="#8A94A8" font-size="18">Зараз у вас</text>
+      <text x="255" y="112" fill="#FFC93C" font-size="42" font-weight="800">Є світло!</text>
+      <circle cx="460" cy="100" r="18" fill="#34C759"/>
+      <g transform="translate(449,89) scale(0.9)" color="#FFFFFF"><use href="#ic-check"/></g>
+      <text x="255" y="148" fill="#B8C2D8" font-size="16">До наступного відключення:</text>
+      <g transform="translate(255,160) scale(0.9)" color="#FFC93C"><use href="#ic-clock"/></g>
+      <text x="285" y="182" fill="#E8ECF4" font-size="24" font-weight="800">2 год 30 хв</text>
+    </g>
+
+    <!-- schedule card -->
+    <g transform="translate(260,336)">
+      <rect width="560" height="290" rx="24" fill="url(#cardGrad)" stroke="#232C42"/>
+      <g transform="translate(20,18) scale(1)" color="#4D9FFF"><use href="#ic-cal"/></g>
+      <text x="52" y="36" fill="#E8ECF4" font-size="18" font-weight="700">Графік відключень на сьогодні</text>
+      <rect x="400" y="16" width="140" height="32" rx="16" fill="#151C2C" stroke="#232C42"/>
+      <text x="416" y="37" fill="#B8C2D8" font-size="13">Повний графік →</text>
+      <line x1="36" y1="76" x2="36" y2="266" stroke="#232C42" stroke-width="3"/>
+      <g transform="translate(20,64)">
+        <circle cx="16" cy="24" r="7" fill="#0B1220" stroke="#8A94A8" stroke-width="3"/>
+        <text x="44" y="30" fill="#E8ECF4" font-size="17" font-weight="600">00:00 — 02:00</text>
+        <rect x="380" y="8" width="120" height="30" rx="15" fill="#1E2637"/>
+        <text x="398" y="28" fill="#8A94A8" font-size="13">Відключення</text>
+      </g>
+      <g transform="translate(20,114)">
+        <circle cx="16" cy="24" r="8" fill="#FFC93C"/>
+        <text x="44" y="30" fill="#FFC93C" font-size="17" font-weight="800">02:00 — 04:00</text>
+        <rect x="380" y="8" width="120" height="30" rx="15" fill="#123524"/>
+        <text x="402" y="28" fill="#4ADE80" font-size="13" font-weight="700">Є світло</text>
+      </g>
+      <g transform="translate(20,164)">
+        <circle cx="16" cy="24" r="7" fill="#0B1220" stroke="#8A94A8" stroke-width="3"/>
+        <text x="44" y="30" fill="#E8ECF4" font-size="17" font-weight="600">04:00 — 06:00</text>
+        <rect x="380" y="8" width="120" height="30" rx="15" fill="#1E2637"/>
+        <text x="398" y="28" fill="#8A94A8" font-size="13">Відключення</text>
+      </g>
+      <g transform="translate(20,214)">
+        <circle cx="16" cy="24" r="8" fill="#4ADE80"/>
+        <text x="44" y="30" fill="#E8ECF4" font-size="17" font-weight="600">06:00 — 08:00</text>
+        <rect x="380" y="8" width="120" height="30" rx="15" fill="#123524"/>
+        <text x="402" y="28" fill="#4ADE80" font-size="13" font-weight="700">Є світло</text>
+      </g>
+    </g>
+
+    <!-- info card -->
+    <g transform="translate(844,336)">
+      <rect width="330" height="180" rx="24" fill="url(#cardGrad)" stroke="#232C42"/>
+      <g transform="translate(18,16) scale(1)" color="#FFC93C"><use href="#ic-info"/></g>
+      <text x="52" y="34" fill="#E8ECF4" font-size="17" font-weight="700">Інформація</text>
+      <g transform="translate(18,58) scale(0.85)" color="#8A94A8"><use href="#ic-pin"/></g>
+      <text x="48" y="72" fill="#8A94A8" font-size="13">Ваш регіон:</text>
+      <text x="312" y="72" fill="#E8ECF4" font-size="13" font-weight="600" text-anchor="end">Рогатинська громада</text>
+      <g transform="translate(18,94) scale(0.85)" color="#8A94A8"><path d="M9 5 A3 3 0 1 0 9 11 A3 3 0 1 0 9 5 M2 20 Q2 14 9 14 Q16 14 16 20 Z M17 6 A2.4 2.4 0 1 0 17 10.8 A2.4 2.4 0 1 0 17 6 M14 19 Q14 14.5 22 15 L22 19 Z" fill="#8A94A8"/></g>
+      <text x="48" y="108" fill="#8A94A8" font-size="13">Група відключень:</text>
+      <text x="312" y="108" fill="#E8ECF4" font-size="13" font-weight="600" text-anchor="end">Група 1</text>
+      <g transform="translate(18,130) scale(0.85)" color="#8A94A8"><path d="M12 4 A8 8 0 1 0 20 12 L18 12 A6 6 0 1 1 12 6 Z M12 1 L15 4 L12 7 Z" fill="#8A94A8"/></g>
+      <text x="48" y="144" fill="#8A94A8" font-size="13">Оновлено:</text>
+      <text x="296" y="144" fill="#E8ECF4" font-size="13" font-weight="600" text-anchor="end">Сьогодні, 09:41</text>
+      <circle cx="312" cy="140" r="4" fill="#4ADE80"/>
+    </g>
+
+    <!-- notifications card -->
+    <g transform="translate(844,532)">
+      <rect width="330" height="110" rx="24" fill="url(#cardGrad)" stroke="#232C42"/>
+      <g transform="translate(18,16) scale(1)" color="#FFC93C"><use href="#ic-bell"/></g>
+      <text x="52" y="34" fill="#E8ECF4" font-size="17" font-weight="700">Сповіщення</text>
+      <circle cx="30" cy="72" r="10" fill="#FFC93C"/>
+      <rect x="28.5" y="66" width="3" height="8" rx="1.5" fill="#0B1220"/>
+      <circle cx="30" cy="77.5" r="1.6" fill="#0B1220"/>
+      <text x="52" y="68" fill="#B8C2D8" font-size="13">Графік відключень</text>
+      <text x="52" y="86" fill="#B8C2D8" font-size="13">може змінитися</text>
+      <text x="52" y="102" fill="#8A94A8" font-size="11">Сьогодні, 08:30</text>
+      <path d="M304 70 L312 77 L304 84" fill="none" stroke="#8A94A8" stroke-width="2" stroke-linecap="round"/>
+    </g>
+
+    <!-- stats card -->
+    <g transform="translate(260,642)">
+      <rect width="560" height="182" rx="24" fill="url(#cardGrad)" stroke="#232C42"/>
+      <g transform="translate(20,18) scale(1)" color="#4D9FFF"><use href="#ic-chart"/></g>
+      <text x="52" y="36" fill="#E8ECF4" font-size="17" font-weight="700">Статистика</text>
+      <text x="24" y="92" fill="#FFC93C" font-size="34" font-weight="800">4 год 20 хв</text>
+      <text x="24" y="120" fill="#8A94A8" font-size="14">Без світла цього тижня</text>
+      <g transform="translate(240,44)">
+        <rect x="0" y="46" width="28" height="52" rx="6" fill="#FFC93C"/>
+        <rect x="40" y="30" width="28" height="68" rx="6" fill="#FFC93C"/>
+        <rect x="80" y="14" width="28" height="84" rx="6" fill="#FFC93C"/>
+        <rect x="120" y="38" width="28" height="60" rx="6" fill="#FFC93C"/>
+        <rect x="160" y="66" width="28" height="32" rx="6" fill="#FFC93C" opacity="0.5"/>
+        <rect x="200" y="52" width="28" height="46" rx="6" fill="#FFC93C"/>
+        <rect x="240" y="22" width="28" height="76" rx="6" fill="#FFC93C"/>
+        <g fill="#8A94A8" font-size="12" text-anchor="middle">
+          <text x="14" y="116">Пн</text><text x="54" y="116">Вт</text><text x="94" y="116">Ср</text>
+          <text x="134" y="116">Чт</text><text x="174" y="116">Пт</text><text x="214" y="116">Сб</text><text x="254" y="116">Нд</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- enable notifications card -->
+    <g transform="translate(844,660)">
+      <rect width="330" height="100" rx="24" fill="#1A2236" stroke="#232C42"/>
+      <rect x="16" y="22" width="56" height="56" rx="16" fill="#FFC93C"/>
+      <path d="M48 30 L34 56 L43 56 L38 72 L56 46 L46 46 L53 30 Z" fill="#0B1220"/>
+      <text x="88" y="46" fill="#E8ECF4" font-size="16" font-weight="700">Увімкніть сповіщення</text>
+      <text x="88" y="68" fill="#8A94A8" font-size="12">Будьте в курсі змін</text>
+      <text x="88" y="84" fill="#8A94A8" font-size="12">у графіку відключень</text>
+      <rect x="262" y="38" width="52" height="30" rx="15" fill="#FFC93C"/>
+      <circle cx="298" cy="53" r="11" fill="#0B1220"/>
+    </g>
+  </g>
+</svg>

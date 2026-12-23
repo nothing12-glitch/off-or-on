@@ -41,4 +41,25 @@ class OffOrOnApp : Application() {
     fun setLeadMinutes(minutes: Int) {
         getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putInt("lead_minutes", minutes).apply()
     }
+
+    fun onboardingDone(): Boolean =
+        getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("onboarding_done", false)
+
+    fun setOnboardingDone(done: Boolean) {
+        getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putBoolean("onboarding_done", done).apply()
+    }
+
+    fun alertsEnabled(): Boolean =
+        getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("live_alerts", true)
+
+    fun setAlertsEnabled(enabled: Boolean) {
+        getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putBoolean("live_alerts", enabled).apply()
+    }
+
+    fun lastAlertState(): String? =
+        getSharedPreferences("settings", Context.MODE_PRIVATE).getString("last_alert_state", null)
+
+    fun setLastAlertState(state: String) {
+        getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("last_alert_state", state).apply()
+    }
 }

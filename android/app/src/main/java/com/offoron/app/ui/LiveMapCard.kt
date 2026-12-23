@@ -1,0 +1,94 @@
+package com.offoron.app.ui
+
+import android.graphics.drawable.GradientDrawable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.unit.dp
+import com.offoron.app.data.model.PowerState
+import com.offoron.app.data.model.UserLocation
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+
+@Composable
+fun LocationMapCard(
+    locations: List<UserLocation>,
+    groupMap: Map<Int, PowerState>,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val coords = remember { mutableStateMapOf<String, GeoPoint>() }
+    val map = remember {
+        Configuration.getInstance().userAgentValue = "OffOrOnApp/0.5 (sideload build)"
+        MapView(context).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            setUseDataConnection(true)
+            controller.setZoom(10.0)
+            controller.setCenter(GeoPoint(48.83, 31.3))
+        }
+    }
+
+    LaunchedEffect(locations.map { it.id }) {
+        val geocoder = android.location.Geocoder(context)
+        locations.forEach { loc ->
+            if (coords[loc.id] == null) {
+                val query = loc.addressQuery ?: loc.name
+                val found = withContext(Dispatchers.IO) {
+                    runCatching { geocoder.getFromLocationName(query, 1) }.getOrNull()
+                }
+                found?.firstOrNull()?.let { coords[loc.id] = GeoPoint(it.latitude, it.longitude) }
+                delay(800)
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { map.onDetach() }
+    }
+
+    AndroidView(
+        modifier = modifier.then(Modifier.fillMaxWidth().height(280.dp)),
+        factory = { map },
+        update = { mv ->
+            mv.overlays.clear()
+            coords.forEach { (id, point) ->
+                val loc = locations.firstOrNull { it.id == id } ?: return@forEach
+                val color = when (loc.groupNumber?.let { groupMap[it] } ?: PowerState.UNKNOWN) {
+                    PowerState.OFF -> 0xFFE53935.toInt()
+                    PowerState.ON -> 0xFF43A047.toInt()
+                    PowerState.UNKNOWN -> 0xFF9E9E9E.toInt()
+                }
+                val marker = Marker(mv).apply {
+                    position = point
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                    icon = circleDrawable(color)
+                    title = loc.name
+                }
+                mv.overlays.add(marker)
+            }
+            coords.values.firstOrNull()?.let { mv.controller.setCenter(it) }
+            mv.invalidate()
+        },
+    )
+}
+
+private fun circleDrawable(color: Int): GradientDrawable = GradientDrawable().apply {
+    shape = GradientDrawable.OVAL
+    setColor(color)
+    setStroke(3, 0xFFFFFFFF.toInt())
+    setSize(48, 48)
+}

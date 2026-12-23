@@ -6,6 +6,16 @@ enum OutageNotifier {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
     }
 
+    static func postNow(title: String, body: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        let request = UNNotificationRequest(identifier: "offoron-live-\(Int(Date().timeIntervalSince1970))",
+                                           content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request)
+    }
+
     static func rescheduleFor(location: UserLocation, days: [DaySchedule], leadMinutes: Int) {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiersPrefix: "offoron-")

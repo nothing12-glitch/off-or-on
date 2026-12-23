@@ -16,11 +16,16 @@ final class AppViewModel: ObservableObject {
     @Published var loading = false
     @Published var errorText: String?
     @Published var leadMinutes = 10
+    @Published var alertsEnabled = true
+    @Published var showOnboarding = false
+    private var lastAlertState: PowerState?
 
     init() {
         locations = store.locations
         selected = locations.first { $0.id == store.selectedId } ?? locations.first
         leadMinutes = store.leadMinutes
+        alertsEnabled = store.alertsEnabled
+        showOnboarding = !store.onboardingDone && locations.isEmpty
         OutageNotifier.requestAuth()
         Task { await loadMap() }
         if selected != nil { Task { await refresh(force: false) } }
@@ -49,6 +54,17 @@ final class AppViewModel: ObservableObject {
             OutageNotifier.rescheduleFor(location: selected, days: snapshot.days, leadMinutes: leadMinutes)
         }
         if case .success(let status) = statusResult {
+            if alertsEnabled, let previous = lastAlertState, previous != status.state,
+               previous != .unknown, status.state != .unknown {
+                switch status.state {
+                case .off: OutageNotifier.postNow(title: "Світло вимкнули ⚡",
+                                                  body: "\(selected.name) · група \(selected.groupNumber.map(String.init) ?? "?")")
+                case .on: OutageNotifier.postNow(title: "Світло повернули 💡",
+                                                 body: "\(selected.name) · усе гаразд")
+                case .unknown: break
+                }
+            }
+            lastAlertState = status.state
             self.status = status
         }
         if case .failure = scheduleResult, case .failure = statusResult {
@@ -57,10 +73,11 @@ final class AppViewModel: ObservableObject {
         loading = false
     }
 
-    func addLocation(name: String, groupNumber: Int?) {
+    func addLocation(name: String, region: String = "kyiv", groupNumber: Int?) {
         let location = UserLocation(
             id: String(Int(Date().timeIntervalSince1970 * 1000)),
             name: name,
+            region: region,
             groupNumber: groupNumber
         )
         store.upsert(location)
@@ -87,6 +104,22 @@ final class AppViewModel: ObservableObject {
         if let selected, let snapshot {
             OutageNotifier.rescheduleFor(location: selected, days: snapshot.days, leadMinutes: minutes)
         }
+    }
+
+    func setAlerts(_ enabled: Bool) {
+        alertsEnabled = enabled
+        store.alertsEnabled = enabled
+    }
+
+    func finishOnboarding(name: String, region: String, groupNumber: Int?) {
+        store.onboardingDone = true
+        showOnboarding = false
+        addLocation(name: name, region: region, groupNumber: groupNumber)
+    }
+
+    func skipOnboarding() {
+        store.onboardingDone = true
+        showOnboarding = false
     }
 
     func statsForSelected(days: Int) -> [DayStats] {

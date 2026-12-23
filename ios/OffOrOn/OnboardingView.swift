@@ -1,0 +1,104 @@
+import SwiftUI
+
+struct OnboardingView: View {
+    @EnvironmentObject var vm: AppViewModel
+    @State private var page = 0
+    @State private var name = "Дім"
+    @State private var region = "kyiv"
+    @State private var groupText = ""
+
+    var body: some View {
+        ZStack {
+            nightGradient.ignoresSafeArea()
+            VStack(spacing: 20) {
+                TabView(selection: $page) {
+                    welcomePage.tag(0)
+                    regionPage.tag(1)
+                    groupPage.tag(2)
+                }
+                .tabViewStyle(.page(indexDisplayMode: .always))
+                .indexViewStyle(.page(backgroundDisplayMode: .always))
+
+                Button {
+                    if page < 2 { withAnimation { page += 1 } }
+                    else {
+                        vm.finishOnboarding(name: name.trimmingCharacters(in: .whitespaces).isEmpty ? "Дім" : name,
+                                           region: region,
+                                           groupNumber: Int(groupText))
+                    }
+                } label: {
+                    Text(page < 2 ? "Далі" : "Готово!")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.orange)
+                .padding(.horizontal)
+
+                Button("Пропустити") { vm.skipOnboarding() }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(.bottom, 8)
+            }
+        }
+    }
+
+    private var welcomePage: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "lightbulb.fill")
+                .font(.system(size: 84))
+                .foregroundStyle(.yellow)
+                .shadow(color: .orange.opacity(0.7), radius: 30)
+            Text("Off or On?")
+                .font(.largeTitle.bold())
+                .foregroundStyle(.white)
+            Text("Знає, коли вимкнуть і повернуть світло —\nза графіками YASNO та ДТЕК, без зайвого.")
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+        }
+        .padding(30)
+    }
+
+    private var regionPage: some View {
+        VStack(spacing: 18) {
+            Text("Де ти?")
+                .font(.title.bold())
+                .foregroundStyle(.white)
+            Picker("Регіон", selection: $region) {
+                Text("Київ").tag("kyiv")
+                Text("Дніпро").tag("dnipro")
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            TextField("Назва локації (дім, офіс)", text: $name)
+                .textFieldStyle(.roundedBorder)
+                .padding(.horizontal, 40)
+        }
+        .padding(30)
+    }
+
+    private var groupPage: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "number.square.fill")
+                .font(.system(size: 64))
+                .foregroundStyle(.orange)
+            Text("Номер групи відключень")
+                .font(.title2.bold())
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.white)
+            Text("Є у платіжках, на сайті ДТЕК або в чаті ОСББ. Можна пропустити і додати пізніше.")
+                .font(.subheadline)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+            TextField("напр. 27", text: $groupText)
+                #if canImport(UIKit)
+                .keyboardType(.numberPad)
+                #endif
+                .textFieldStyle(.roundedBorder)
+                .multilineTextAlignment(.center)
+                .frame(width: 140)
+        }
+        .padding(30)
+    }
+}

@@ -74,6 +74,8 @@ final class LocationStore {
     private let locationsKey = "locations_v1"
     private let selectedKey = "selected_location_v1"
     private let leadKey = "lead_minutes"
+    private let onboardingKey = "onboarding_done_v1"
+    private let alertsKey = "live_alerts_v1"
 
     var locations: [UserLocation] {
         get {
@@ -94,6 +96,16 @@ final class LocationStore {
     var leadMinutes: Int {
         get { max(1, defaults.object(forKey: leadKey) as? Int ?? 10) }
         set { defaults.set(newValue, forKey: leadKey) }
+    }
+
+    var onboardingDone: Bool {
+        get { defaults.bool(forKey: onboardingKey) }
+        set { defaults.set(newValue, forKey: onboardingKey) }
+    }
+
+    var alertsEnabled: Bool {
+        get { defaults.object(forKey: alertsKey) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: alertsKey) }
     }
 
     func upsert(_ location: UserLocation) {

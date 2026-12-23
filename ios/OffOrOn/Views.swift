@@ -12,6 +12,8 @@ struct OffOrOnApp: App {
 }
 
 struct RootView: View {
+    @EnvironmentObject var vm: AppViewModel
+
     var body: some View {
         TabView {
             HomeView()
@@ -33,6 +35,9 @@ struct RootView: View {
         .tint(.orange)
         .preferredColorScheme(.dark)
         .background(nightGradient.ignoresSafeArea())
+        .fullScreenCover(isPresented: $vm.showOnboarding) {
+            OnboardingView().environmentObject(vm)
+        }
     }
 }
 
@@ -65,6 +70,7 @@ let nightGradient = LinearGradient(
 
 struct GroupMapView: View {
     @EnvironmentObject var vm: AppViewModel
+    @State private var region = "kyiv"
 
     private let columns = [GridItem(.adaptive(minimum: 56, maximum: 84), spacing: 8)]
 
@@ -72,6 +78,15 @@ struct GroupMapView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    Picker("Регіон", selection: $region) {
+                        Text("Київ").tag("kyiv")
+                        Text("Дніпро").tag("dnipro")
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: region) { _, new in
+                        Task { await vm.loadMap(region: new) }
+                    }
+                    LiveMapCard()
                     Text(vm.groupMap.isEmpty
                          ? "Дані ще не завантажено."
                          : "Зараз вимкнено груп: \(vm.groupMap.values.filter { $0 == .off }.count) з \(vm.groupMap.count)")
@@ -103,7 +118,7 @@ struct GroupMapView: View {
             .scrollContentBackground(.hidden)
             .background(nightGradient)
             .navigationTitle("Мапа блімаутів")
-            .refreshable { await vm.loadMap() }
+            .refreshable { await vm.loadMap(region: region) }
         }
     }
 }
@@ -188,14 +203,19 @@ struct HomeView: View {
 
     private var statusCard: some View {
         let state = vm.status?.state ?? .unknown
-        let (text, color): (String, Color) = {
+        let (text, color, icon): (String, Color, String) = {
             switch state {
-            case .off: return ("ВИМКНЕНО", .red)
-            case .on: return ("УВІМКНЕНО", .green)
-            case .unknown: return ("НЕМАЄ ДАНИХ", .gray)
+            case .off: return ("ВИМКНЕНО", .red, "bolt.slash.fill")
+            case .on: return ("УВІМКНЕНО", .green, "lightbulb.fill")
+            case .unknown: return ("НЕМАЄ ДАНИХ", .gray, "lightbulb")
             }
         }()
-        return VStack(spacing: 6) {
+        return VStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 42))
+                .foregroundStyle(color)
+                .modifier(PulsingGlow(color: color))
+                .contentTransition(.symbolEffect(.replace))
             Text(text).font(.title.bold()).foregroundStyle(color)
                 .contentTransition(.opacity)
                 .animation(.easeInOut(duration: 0.4), value: text)
@@ -204,10 +224,26 @@ struct HomeView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
+        .padding(.vertical, 16)
         .glassCard()
         .listRowBackground(Color.clear)
         .animation(.spring(duration: 0.5), value: state)
+    }
+}
+
+struct PulsingGlow: ViewModifier {
+    let color: Color
+    @State private var on = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(on ? 1.06 : 0.96)
+            .shadow(color: color.opacity(on ? 0.75 : 0.25), radius: on ? 18 : 6)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true)) {
+                    on = true
+                }
+            }
     }
 }
 
@@ -327,6 +363,10 @@ struct LocationsView: View {
         NavigationStack {
             List {
                 Section {
+                    Toggle(isOn: Binding(get: { vm.alertsEnabled }, set: { vm.setAlerts($0) })) {
+                        Label("Сповіщення «вимкнули / повернули»", systemImage: "bell.badge.fill")
+                            .foregroundStyle(.orange)
+                    }
                     Stepper(value: Binding(
                         get: { vm.leadMinutes },
                         set: { vm.setLead($0) }

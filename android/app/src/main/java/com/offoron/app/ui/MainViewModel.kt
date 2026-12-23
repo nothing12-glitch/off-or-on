@@ -24,6 +24,8 @@ data class HomeUiState(
     val groupMap: Map<Int, com.offoron.app.data.model.PowerState> = emptyMap(),
     val loading: Boolean = false,
     val error: String? = null,
+    val showOnboarding: Boolean = false,
+    val alertsEnabled: Boolean = true,
 )
 
 class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
@@ -36,6 +38,7 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
 
     init {
         loadMap()
+        _state.value = _state.value.copy(alertsEnabled = app.alertsEnabled())
         viewModelScope.launch {
             app.locationStore.selectedId.collect { selectedId ->
                 val list = locations.value
@@ -49,6 +52,8 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
             locations.collect { list ->
                 val selected = list.firstOrNull { it.id == _state.value.selected?.id } ?: list.firstOrNull()
                 _state.value = _state.value.copy(locations = list, selected = selected)
+                if (!app.onboardingDone() && list.isNotEmpty()) app.setOnboardingDone(true)
+                _state.value = _state.value.copy(showOnboarding = !app.onboardingDone() && list.isEmpty())
             }
         }
     }
@@ -72,6 +77,23 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
             val mapResult = app.repository.groupMap(selected.region)
             val snapshot = scheduleResult.getOrNull()
             snapshot?.let { app.historyStore.record(it) }
+            val newStatus = statusResult.getOrNull()
+            newStatus?.let { s ->
+                val prev = _state.value.status?.state
+                if (app.alertsEnabled() && prev != null && prev != com.offoron.app.data.model.PowerState.UNKNOWN &&
+                    s.state != com.offoron.app.data.model.PowerState.UNKNOWN && prev != s.state
+                ) {
+                    when (s.state) {
+                        com.offoron.app.data.model.PowerState.OFF ->
+                            OutageNotifier.postNow(app, "Світло вимкнули ⚡",
+                                "${selected.name} · група ${selected.groupNumber ?: "?"}")
+                        com.offoron.app.data.model.PowerState.ON ->
+                            OutageNotifier.postNow(app, "Світло повернули 💡",
+                                "${selected.name} · усе гаразд")
+                        else -> Unit
+                    }
+                }
+            }
             _state.value = _state.value.copy(
                 snapshot = snapshot ?: _state.value.snapshot,
                 status = statusResult.getOrNull() ?: _state.value.status,
@@ -88,12 +110,13 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
         }
     }
 
-    fun addLocation(name: String, groupNumber: Int?) {
+    fun addLocation(name: String, groupNumber: Int?, region: String = "kyiv") {
         viewModelScope.launch {
             app.locationStore.upsert(
                 UserLocation(
                     id = System.currentTimeMillis().toString(),
                     name = name,
+                    region = region,
                     groupNumber = groupNumber,
                 )
             )
@@ -111,6 +134,22 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
         _state.value.snapshot?.let {
             OutageNotifier.rescheduleFor(app, selected, it.days, minutes)
         }
+    }
+
+    fun setAlerts(enabled: Boolean) {
+        app.setAlertsEnabled(enabled)
+        _state.value = _state.value.copy(alertsEnabled = enabled)
+    }
+
+    fun finishOnboarding(name: String, region: String, groupNumber: Int?) {
+        app.setOnboardingDone(true)
+        _state.value = _state.value.copy(showOnboarding = false)
+        addLocation(name.ifBlank { "Дім" }, groupNumber, region)
+    }
+
+    fun skipOnboarding() {
+        app.setOnboardingDone(true)
+        _state.value = _state.value.copy(showOnboarding = false)
     }
 
     fun selectLocation(id: String) {
