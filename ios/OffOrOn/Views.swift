@@ -120,20 +120,18 @@ struct GroupMapView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .glassCard()
                     } else {
+                        let queueList = QueueKey.sorted(vm.groupMap.keys)
+                        let myGroup = vm.selected?.group
                         LazyVGrid(columns: columns, spacing: 8) {
-                            ForEach(QueueKey.sorted(vm.groupMap.keys)) { group in
-                                let power = vm.groupMap[group] ?? .unknown
-                                Text(group)
-                                    .font(group.count > 2 ? .subheadline.bold() : .headline)
-                                    .foregroundStyle(.white)
-                                    .frame(width: 44, height: 44)
-                                    .background(power == .off ? Color.red : power == .on ? Color.green : Color.gray.opacity(0.5), in: Circle())
-                                    .overlay(
-                                        Circle().strokeBorder(vm.selected?.group == group ? Color.yellow : .clear, lineWidth: 2.5)
-                                    )
+                            ForEach(queueList, id: \.self) { group in
+                                QueueChipCell(
+                                    group: group,
+                                    power: vm.groupMap[group] ?? .unknown,
+                                    isMine: group == myGroup
+                                )
                             }
                         }
-                        if vm.selected?.group != nil {
+                        if myGroup != nil {
                             Text("☝️ Обведена жовтим — твоя черга.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -158,6 +156,28 @@ struct GroupMapView: View {
             .navigationTitle("Мапа блімаутів")
             .refreshable { await vm.loadMap(region: region) }
         }
+    }
+}
+
+struct QueueChipCell: View {
+    let group: String
+    let power: PowerState
+    let isMine: Bool
+
+    var body: some View {
+        let fill: Color = switch power {
+        case .off: .red
+        case .on: .green
+        case .unknown: Color.gray.opacity(0.5)
+        }
+        Text(group)
+            .font(group.count > 2 ? .subheadline.bold() : .headline)
+            .foregroundStyle(.white)
+            .frame(width: 44, height: 44)
+            .background(fill, in: Circle())
+            .overlay(
+                Circle().strokeBorder(isMine ? Color.yellow : Color.clear, lineWidth: 2.5)
+            )
     }
 }
 
