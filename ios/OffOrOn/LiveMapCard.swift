@@ -17,8 +17,8 @@ struct LiveMapCard: View {
         Map(position: $camera) {
             ForEach(pins) { pin in
                 MapCircle(center: pin.coord, radius: 1500)
-                    .strokeBorder(color(for: pin.loc), lineWidth: 1.5)
-                    .foregroundStyle(color(for: pin.loc).opacity(0.16))
+                    .stroke(color(for: pin.loc), lineWidth: 1.5)
+                    .fill(color(for: pin.loc).opacity(0.16))
                 Annotation(pin.loc.name, coordinate: pin.coord) {
                     VStack(spacing: 2) {
                         Image(systemName: "bolt.fill")
