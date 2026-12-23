@@ -61,10 +61,11 @@ class OffOrOnApp : Application() {
         getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putBoolean("live_alerts", enabled).apply()
     }
 
-    fun lastAlertState(): String? =
-        getSharedPreferences("settings", Context.MODE_PRIVATE).getString("last_alert_state", null)
+    fun lastAlertState(locationId: String): String? =
+        getSharedPreferences("settings", Context.MODE_PRIVATE).getString("last_alert_state_$locationId", null)
 
-    fun setLastAlertState(state: String) {
-        getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("last_alert_state", state).apply()
+    fun setLastAlertState(locationId: String, state: String?) {
+        getSharedPreferences("settings", Context.MODE_PRIVATE).edit()
+            .putString("last_alert_state_$locationId", state).apply()
     }
 }

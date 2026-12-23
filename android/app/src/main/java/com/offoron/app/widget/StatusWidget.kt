@@ -45,13 +45,14 @@ class StatusWidget : GlanceAppWidget() {
         val nowMin = kyiv.hour * 60 + kyiv.minute
         val group = location?.group
 
-        val todays = snapshot?.days
-            ?.filter { it.dateIso == today && (group == null || it.group == group) }
+        // Without a queue number the region-wide schedule says nothing about this address.
+        val todays = if (group == null) emptyList() else snapshot?.days
+            ?.filter { it.dateIso == today && it.group == group }
             ?.flatMap { it.slots }.orEmpty()
         val isOff = todays.any { minutesOf(it.startIso) <= nowMin && nowMin < minutesOf(it.endIso) }
         val nextMin = todays.mapNotNull { minutesOf(it.startIso) }.filter { it > nowMin }.sorted().firstOrNull()
-        val tomorrow = snapshot?.days
-            ?.filter { it.dateIso == kyiv.toLocalDate().plusDays(1).toString() && (group == null || it.group == group) }
+        val tomorrow = if (group == null) null else snapshot?.days
+            ?.filter { it.dateIso == kyiv.toLocalDate().plusDays(1).toString() && it.group == group }
             ?.flatMap { it.slots }?.mapNotNull { minutesOf(it.startIso) }?.sorted()?.firstOrNull()
 
         provideContent {
@@ -64,10 +65,18 @@ class StatusWidget : GlanceAppWidget() {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = if (isOff) "Вимкнено" else "Є світло",
+                        text = when {
+                            group == null -> "Чергу не вказано"
+                            isOff -> "Вимкнено"
+                            else -> "Є світло"
+                        },
                         style = TextStyle(
                             fontWeight = FontWeight.Bold,
-                            color = c(if (isOff) "#EF5350" else "#66BB6A"),
+                            color = when {
+                                group == null -> c("#9EA6AE")
+                                isOff -> c("#EF5350")
+                                else -> c("#66BB6A")
+                            },
                         ),
                     )
                     Spacer(GlanceModifier.width(8))
@@ -80,6 +89,7 @@ class StatusWidget : GlanceAppWidget() {
                 }
                 Spacer(GlanceModifier.height(10))
                 val hint = when {
+                    group == null -> "Вкажи номер черги в додатку, щоб бачити статус"
                     nextMin != null -> "Наступне вимкнення о %02d:%02d (через %d хв)".format(nextMin / 60, nextMin % 60, nextMin - nowMin)
                     tomorrow != null -> "Наступне вимкнення завтра о %02d:%02d".format(tomorrow / 60, tomorrow % 60)
                     snapshot != null -> "Сьогодні вимкнень немає"

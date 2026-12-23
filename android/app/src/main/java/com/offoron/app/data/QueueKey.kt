@@ -10,8 +10,11 @@ object QueueKey {
     private val TOKENS = Regex("\\d+|[^\\d]+")
 
     fun normalize(raw: String): String? {
-        val cleaned = raw.trim().replace(',', '.').trimEnd('.').trim()
-        return cleaned.takeIf { it.isNotEmpty() && it.any(Char::isDigit) }
+        val cleaned = raw.trim().replace(',', '.').trim('.', ' ', '\t').trim()
+        // Company prefixes ("uz-1.2", "cek-3") carry no user-facing meaning;
+        // the number starting at the first digit is what people recognize.
+        val firstDigit = cleaned.indexOfFirst { it.isDigit() }
+        return if (firstDigit < 0) null else cleaned.substring(firstDigit)
     }
 
     val comparator = Comparator<String> { a, b -> compare(a, b) }

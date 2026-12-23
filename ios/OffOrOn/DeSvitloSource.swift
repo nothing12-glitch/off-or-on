@@ -1,10 +1,17 @@
 import Foundation
 
 enum ApiConfig {
-    static let deSvitloKey: String = {
-        (Bundle.main.infoDictionary?["DE_SVITLO_KEY"] as? String)?
+    // The app copies its Info.plist key into the shared app-group defaults on
+    // launch so the widget extension can pick it up even when its own plist
+    // placeholder was empty at build time.
+    static var deSvitloKey: String {
+        let shared = UserDefaults(suiteName: SharedContainer.groupID)?
+            .string(forKey: "de_svitlo_key")?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    }()
+        if !shared.isEmpty { return shared }
+        return (Bundle.main.infoDictionary?["DE_SVITLO_KEY"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
 }
 
 final class DeSvitloSource: OffOrOnSource {
@@ -42,7 +49,8 @@ final class DeSvitloSource: OffOrOnSource {
             fetchedAtMs: Int(Date().timeIntervalSince1970 * 1000),
             region: region,
             days: days.sorted { $0.dateIso == $1.dateIso ? QueueKey.compare($0.group, $1.group) : $0.dateIso < $1.dateIso },
-            sourceUpdatedAt: updatedAt
+            sourceUpdatedAt: updatedAt,
+            sourceName: "Де Світло"
         )
     }
 
@@ -101,8 +109,14 @@ final class DeSvitloSource: OffOrOnSource {
 
     /// subqueue is the number users see on their schedules; id may carry a company prefix ("uz-1.2").
     private func queueKey(of queue: [String: Any]) -> String? {
-        if let sub = queue["subqueue"] as? String, let key = QueueKey.normalize(sub) { return key }
-        if let id = queue["id"] as? String, let key = QueueKey.normalize(id) { return key }
+        if let sub = stringValue(queue["subqueue"]), let key = QueueKey.normalize(sub) { return key }
+        if let id = stringValue(queue["id"]), let key = QueueKey.normalize(id) { return key }
+        return nil
+    }
+
+    private func stringValue(_ value: Any?) -> String? {
+        if let s = value as? String { return s }
+        if let n = value as? NSNumber { return n.stringValue }
         return nil
     }
 

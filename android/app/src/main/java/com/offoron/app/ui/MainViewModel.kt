@@ -3,6 +3,7 @@ package com.offoron.app.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.offoron.app.OffOrOnApp
+import com.offoron.app.data.QueueKey
 import com.offoron.app.data.model.DaySchedule
 import com.offoron.app.data.model.LiveStatus
 import com.offoron.app.data.model.PowerState
@@ -14,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -25,6 +27,7 @@ data class HomeUiState(
     val snapshot: ScheduleSnapshot? = null,
     val status: LiveStatus? = null,
     val groupMap: Map<String, PowerState> = emptyMap(),
+    val regionQueues: List<String> = emptyList(),
     val loading: Boolean = false,
     val error: String? = null,
     val showOnboarding: Boolean = false,
@@ -39,47 +42,81 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
     val locations: StateFlow<List<UserLocation>> = app.locationStore.locations
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    // Bumped whenever the selection changes or a manual refresh starts, so a
+    // slow response for an old location can never paint over the new one.
+    private var refreshGen = 0
+    private var queuesGen = 0
+
     init {
-        loadMap()
         _state.value = _state.value.copy(alertsEnabled = app.alertsEnabled())
         viewModelScope.launch {
-            app.locationStore.selectedId.collect { selectedId ->
-                val list = locations.value
-                val selected = list.firstOrNull { it.id == selectedId } ?: list.firstOrNull()
-                _state.value = _state.value.copy(selected = selected)
-                if (selected != null) refresh(force = false)
-                else _state.value = _state.value.copy(loading = false)
-            }
-        }
-        viewModelScope.launch {
-            locations.collect { list ->
-                val selected = list.firstOrNull { it.id == _state.value.selected?.id } ?: list.firstOrNull()
-                _state.value = _state.value.copy(locations = list, selected = selected)
+            combine(app.locationStore.locations, app.locationStore.selectedId) { list, selectedId ->
+                list to (list.firstOrNull { it.id == selectedId } ?: list.firstOrNull())
+            }.collect { (list, selected) ->
+                val previous = _state.value.selected
+                val switched = selected?.id != previous?.id
+                if (switched) {
+                    refreshGen++
+                    _state.value = _state.value.copy(
+                        locations = list,
+                        selected = selected,
+                        snapshot = null,
+                        status = null,
+                        groupMap = emptyMap(),
+                        regionQueues = emptyList(),
+                        error = null,
+                        loading = selected != null,
+                    )
+                } else {
+                    _state.value = _state.value.copy(locations = list, selected = selected)
+                }
                 if (!app.onboardingDone() && list.isNotEmpty()) app.setOnboardingDone(true)
                 _state.value = _state.value.copy(showOnboarding = !app.onboardingDone() && list.isEmpty())
+                if (selected != null) {
+                    loadQueues(selected.region)
+                    refresh(force = false)
+                } else {
+                    _state.value = _state.value.copy(loading = false)
+                }
             }
         }
     }
 
     fun loadMap(region: String = "kyiv-city") {
+        val gen = refreshGen
         viewModelScope.launch {
             app.repository.groupMap(region).getOrNull()?.let { map ->
-                if (map.isNotEmpty()) {
+                if (gen == refreshGen && map.isNotEmpty()) {
                     _state.value = _state.value.copy(groupMap = map)
                 }
             }
         }
     }
 
+    fun loadQueues(region: String) {
+        val gen = ++queuesGen
+        viewModelScope.launch {
+            val snapshot = app.repository.schedule(region).getOrNull() ?: return@launch
+            if (gen == queuesGen) {
+                _state.value = _state.value.copy(
+                    regionQueues = snapshot.days.map { it.group }.distinct().sortedWith(QueueKey.comparator),
+                )
+            }
+        }
+    }
+
     fun refresh(force: Boolean) {
         val selected = _state.value.selected ?: return
+        val gen = ++refreshGen
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
             val scheduleResult = app.repository.schedule(selected.region, forceRefresh = force)
             val mapResult = app.repository.groupMap(selected.region)
+            if (gen != refreshGen || _state.value.selected?.id != selected.id) return@launch
             val snapshot = scheduleResult.getOrNull()
             snapshot?.let { withContext(Dispatchers.IO) { app.historyStore.record(it) } }
-            val groupMap = mapResult.getOrNull().orEmpty()
+            val freshMap = mapResult.getOrNull().orEmpty()
+            val groupMap = if (freshMap.isNotEmpty()) freshMap else _state.value.groupMap
             val group = selected.group
             val newStatus = if (group != null && groupMap.isNotEmpty()) {
                 val state = groupMap[group] ?: PowerState.UNKNOWN
@@ -90,9 +127,9 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
                 )
             } else null
             newStatus?.let { s ->
-                val prev = _state.value.status?.state
-                if (app.alertsEnabled() && prev != null && prev != PowerState.UNKNOWN &&
-                    s.state != PowerState.UNKNOWN && prev != s.state
+                val prev = app.lastAlertState(selected.id)
+                if (app.alertsEnabled() && prev != null && prev != "UNKNOWN" &&
+                    s.state.name != "UNKNOWN" && prev != s.state.name
                 ) {
                     when (s.state) {
                         PowerState.OFF ->
@@ -104,11 +141,12 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
                         else -> Unit
                     }
                 }
+                app.setLastAlertState(selected.id, s.state.name)
             }
             _state.value = _state.value.copy(
                 snapshot = snapshot ?: _state.value.snapshot,
                 status = newStatus ?: _state.value.status,
-                groupMap = groupMap.ifEmpty { _state.value.groupMap },
+                groupMap = groupMap,
                 loading = false,
                 error = if (scheduleResult.isFailure && mapResult.isFailure) {
                     "Не вдалося оновити дані. Показано кеш."
@@ -125,20 +163,25 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
 
     fun addLocation(name: String, group: String?, region: String = "kyiv-city") {
         viewModelScope.launch {
+            val id = System.currentTimeMillis().toString()
             app.locationStore.upsert(
                 UserLocation(
-                    id = System.currentTimeMillis().toString(),
+                    id = id,
                     name = name,
                     region = region,
                     group = group,
                 )
             )
-            refresh(force = true)
+            app.locationStore.select(id)
         }
     }
 
     fun removeLocation(id: String) {
-        viewModelScope.launch { app.locationStore.remove(id) }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { OutageNotifier.cancelFor(app, id) }
+            app.setLastAlertState(id, null)
+            app.locationStore.remove(id)
+        }
     }
 
     fun setLeadMinutes(minutes: Int) {
@@ -156,6 +199,17 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
     fun setAlerts(enabled: Boolean) {
         app.setAlertsEnabled(enabled)
         _state.value = _state.value.copy(alertsEnabled = enabled)
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                if (enabled) {
+                    _state.value.snapshot?.let { snap ->
+                        _state.value.selected?.let { OutageNotifier.rescheduleFor(app, it, snap.days, app.leadMinutes()) }
+                    }
+                } else {
+                    OutageNotifier.cancelAll(app)
+                }
+            }
+        }
     }
 
     fun finishOnboarding(name: String, region: String, group: String?) {
@@ -170,10 +224,7 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
     }
 
     fun selectLocation(id: String) {
-        viewModelScope.launch {
-            app.locationStore.select(id)
-            refresh(force = true)
-        }
+        viewModelScope.launch { app.locationStore.select(id) }
     }
 
     fun statsForSelected(days: Int): List<com.offoron.app.data.DayStats> {
@@ -194,9 +245,25 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
         val today = kyiv.toLocalDate().toString()
         val nowMinutes = kyiv.hour * 60 + kyiv.minute
         val tomorrow = kyiv.toLocalDate().plusDays(1).toString()
-        val todays = snapshot.days
+        val todaySlots = snapshot.days
             .filter { it.dateIso == today && it.group == group }
             .flatMap { it.slots }
+
+        // If an outage is happening right now, promise a return time instead.
+        val active = todaySlots.firstOrNull { slot ->
+            val s = minutesOf(slot.startIso) ?: return@firstOrNull false
+            val e = minutesOf(slot.endIso) ?: return@firstOrNull false
+            s <= nowMinutes && nowMinutes < e
+        }?.let { minutesOf(it.endIso) }
+        if (active != null) {
+            val remaining = ((active - nowMinutes) + 24 * 60) % (24 * 60)
+            if (remaining > 0) {
+                return "Світло повернуть о %02d:%02d — ще приблизно %d хв".format(
+                    active / 60, active % 60, remaining,
+                )
+            }
+        }
+        val todays = todaySlots
             .mapNotNull { minutesOf(it.startIso) }
             .filter { it > nowMinutes }
             .sorted()
@@ -225,7 +292,7 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
     }
 
     fun todaySlots(): List<DaySchedule> {
-        val today = java.time.LocalDate.now().toString()
+        val today = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Kyiv")).toString()
         val selected = _state.value.selected ?: return emptyList()
         return _state.value.snapshot?.days
             ?.filter { it.dateIso == today && (selected.group == null || it.group == selected.group) }

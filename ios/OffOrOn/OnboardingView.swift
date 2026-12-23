@@ -18,6 +18,11 @@ struct OnboardingView: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .always))
                 .indexViewStyle(.page(backgroundDisplayMode: .always))
+                .onChange(of: region) { _, new in
+                    groupText = ""
+                    Task { await vm.loadQueues(region: new) }
+                }
+                .onAppear { Task { await vm.loadQueues(region: region) } }
 
                 Button {
                     if page < 2 { withAnimation { page += 1 } }
@@ -98,16 +103,8 @@ struct OnboardingView: View {
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
-            TextField("напр. 1.2", text: $groupText)
-                .onChange(of: groupText) { _, raw in
-                    groupText = String(raw.filter { $0.isNumber || $0 == "." || $0 == "," }.prefix(5))
-                }
-                #if canImport(UIKit)
-                .keyboardType(.numbersAndPunctuation)
-                #endif
-                .textFieldStyle(.roundedBorder)
-                .multilineTextAlignment(.center)
-                .frame(width: 160)
+            RegionQueuePicker(region: $region, groupText: $groupText, showRegion: false)
+                .frame(maxWidth: 420)
         }
         .padding(30)
     }

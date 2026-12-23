@@ -155,6 +155,8 @@ struct GroupMapView: View {
             .background(nightGradient)
             .navigationTitle("Мапа блімаутів")
             .refreshable { await vm.loadMap(region: region) }
+            .onAppear { region = vm.selected?.region ?? region }
+            .onChange(of: vm.selected?.id) { _, _ in region = vm.selected?.region ?? region }
         }
     }
 }
@@ -300,17 +302,9 @@ struct HomeView: View {
 
 struct PulsingGlow: ViewModifier {
     let color: Color
-    @State private var on = false
 
     func body(content: Content) -> some View {
-        content
-            .scaleEffect(on ? 1.06 : 0.96)
-            .shadow(color: color.opacity(on ? 0.75 : 0.25), radius: on ? 18 : 6)
-            .onAppear {
-                withAnimation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true)) {
-                    on = true
-                }
-            }
+        content.shadow(color: color.opacity(0.5), radius: 12)
     }
 }
 
@@ -319,18 +313,13 @@ struct AddLocationView: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var name: String
     @Binding var groupText: String
+    @State private var region = "kyiv-city"
 
     var body: some View {
         NavigationStack {
             Form {
                 TextField("Назва (дім, офіс)", text: $name)
-                TextField("Номер групи/черги, напр. 1.2", text: $groupText)
-                    .onChange(of: groupText) { _, raw in
-                        groupText = String(raw.filter { $0.isNumber || $0 == "." || $0 == "," }.prefix(5))
-                    }
-                    #if canImport(UIKit)
-                    .keyboardType(.numbersAndPunctuation)
-                    #endif
+                RegionQueuePicker(region: $region, groupText: $groupText)
             }
             .navigationTitle("Нова локація")
             .toolbar {
@@ -341,11 +330,78 @@ struct AddLocationView: View {
                     Button("Додати") {
                         let trimmed = name.trimmingCharacters(in: .whitespaces)
                         guard !trimmed.isEmpty else { return }
-                        vm.addLocation(name: trimmed, group: QueueKey.normalize(groupText))
+                        vm.addLocation(name: trimmed, region: region, group: QueueKey.normalize(groupText))
+                        name = ""
+                        groupText = ""
                         dismiss()
                     }
                 }
             }
+            .onAppear {
+                region = vm.selected?.region ?? "kyiv-city"
+                Task { await vm.loadQueues(region: region) }
+            }
+        }
+    }
+}
+
+/// Region dropdown + tappable queue chips from the live schedule + manual fallback.
+struct RegionQueuePicker: View {
+    @EnvironmentObject var vm: AppViewModel
+    @Binding var region: String
+    @Binding var groupText: String
+    var showRegion = true
+
+    private let columns = [GridItem(.adaptive(minimum: 56, maximum: 72), spacing: 6)]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if showRegion {
+                Picker("Область", selection: $region) {
+                    ForEach(Regions.all, id: \.slug) { r in
+                        Text(r.covered ? r.name : "\(r.name) · незабаром").tag(r.slug)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Обери свою чергу зі списку — вона з актуального графіка. Або введи номер вручну.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                if vm.regionQueues.isEmpty {
+                    Label("Черги ще не завантажились — введи вручну нижче.", systemImage: "hourglass")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } else {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 6) {
+                        ForEach(vm.regionQueues, id: \.self) { q in
+                            Button {
+                                groupText = q
+                            } label: {
+                                Text(q)
+                                    .font(.subheadline.bold())
+                                    .foregroundStyle(.primary)
+                                    .frame(maxWidth: .infinity, minHeight: 34)
+                                    .background(groupText == q ? Color.orange.opacity(0.4) : Color.gray.opacity(0.15),
+                                                in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            TextField("номер вручну, напр. 1.2", text: $groupText)
+                .onChange(of: groupText) { _, raw in
+                    groupText = String(raw.filter { $0.isNumber || $0 == "." || $0 == "," }.prefix(5))
+                }
+                #if canImport(UIKit)
+                .keyboardType(.numbersAndPunctuation)
+                #endif
+                .textFieldStyle(.roundedBorder)
+        }
+        .onChange(of: region) { _, new in
+            groupText = ""
+            Task { await vm.loadQueues(region: new) }
         }
     }
 }
@@ -365,7 +421,7 @@ struct ScheduleView: View {
                         Text("Графік відключень")
                             .font(.headline)
                         if let snap = vm.snapshot {
-                            Text("Область: \(Regions.name(snap.region)) · оновлено \(updateTime(snap.fetchedAtMs)) · «Де Світло»")
+                            Text("Область: \(Regions.name(snap.region)) · оновлено \(updateTime(snap.fetchedAtMs)) · «\(snap.sourceName ?? "Де Світло")»")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         } else {
@@ -451,6 +507,7 @@ struct LocationsView: View {
     @EnvironmentObject var vm: AppViewModel
     @State private var name = ""
     @State private var groupText = ""
+    @State private var region = "kyiv-city"
 
     var body: some View {
         NavigationStack {
@@ -493,20 +550,17 @@ struct LocationsView: View {
                         }
                     }
                     .onDelete { indexSet in
-                        for idx in indexSet { vm.removeLocation(vm.locations[idx].id) }
+                        let ids = indexSet.compactMap { vm.locations[safe: $0]?.id }
+                        for id in ids { vm.removeLocation(id) }
                     }
                 }
                 Section {
                     TextField("Назва (дім, офіс)", text: $name)
-                    TextField("Номер групи/черги, напр. 1.2", text: $groupText)
-                        .onChange(of: groupText) { _, raw in
-                            groupText = String(raw.filter { $0.isNumber || $0 == "." || $0 == "," }.prefix(5))
-                        }
-                        .keyboardType(.numbersAndPunctuation)
+                    RegionQueuePicker(region: $region, groupText: $groupText)
                     Button("Додати") {
                         let trimmed = name.trimmingCharacters(in: .whitespaces)
                         guard !trimmed.isEmpty else { return }
-                        vm.addLocation(name: trimmed, group: QueueKey.normalize(groupText))
+                        vm.addLocation(name: trimmed, region: region, group: QueueKey.normalize(groupText))
                         name = ""; groupText = ""
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -515,6 +569,10 @@ struct LocationsView: View {
             .scrollContentBackground(.hidden)
             .background(nightGradient)
             .navigationTitle("Локації")
+            .onAppear {
+                region = vm.selected?.region ?? "kyiv-city"
+                Task { await vm.loadQueues(region: region) }
+            }
         }
     }
 }
@@ -525,5 +583,11 @@ extension String {
         df.locale = Locale(identifier: "uk_UA")
         df.dateFormat = "yyyy-MM-dd"
         return df.date(from: self)
+    }
+}
+
+extension Collection {
+    subscript(safe index: Index) -> Element? {
+        indices.contains(index) ? self[index] : nil
     }
 }

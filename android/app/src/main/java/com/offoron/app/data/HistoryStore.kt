@@ -30,12 +30,21 @@ class HistoryStore(context: Context) {
     private val listSerializer = ListSerializer(HistoryEntry.serializer())
     private var cache: List<HistoryEntry>? = null
 
+    private fun kyivDate(offsetDays: Long = 0): String =
+        java.time.LocalDate.now(java.time.ZoneId.of("Europe/Kyiv")).plusDays(offsetDays).toString()
+
     fun record(snapshot: ScheduleSnapshot) {
-        val entries = snapshot.days.map { day ->
+        val today = kyivDate()
+        val entries = snapshot.days
+            .filter { it.dateIso <= today }
+            .map { day ->
             HistoryEntry(
                 dateIso = day.dateIso,
                 group = day.group,
-                totalMinutes = day.slots.sumOf { slot -> minutesOf(slot.endIso) - minutesOf(slot.startIso) },
+                totalMinutes = day.slots.sumOf { slot ->
+                    val diff = minutesOf(slot.endIso) - minutesOf(slot.startIso)
+                    if (diff < 0) diff + 24 * 60 else diff
+                },
                 slotCount = day.slots.size,
             )
         }
@@ -44,16 +53,17 @@ class HistoryStore(context: Context) {
             val idx = existing.indexOfFirst { it.dateIso == e.dateIso && it.group == e.group }
             if (idx >= 0) existing[idx] = e else existing.add(e)
         }
-        val cutoff = java.time.LocalDate.now().minusDays(35).toString()
+        val cutoff = kyivDate(-35)
         existing.removeAll { it.dateIso < cutoff }
         file.writeText(existing.joinToString("\n") { json.encodeToString(HistoryEntry.serializer(), it) })
         cache = existing
     }
 
     fun statsForGroup(group: String, days: Int = 30): List<DayStats> {
-        val cutoff = java.time.LocalDate.now().minusDays(days.toLong()).toString()
+        val cutoff = kyivDate(-days.toLong())
+        val today = kyivDate()
         return readAll()
-            .filter { it.group == group && it.dateIso >= cutoff }
+            .filter { it.group == group && it.dateIso >= cutoff && it.dateIso <= today }
             .groupBy { it.dateIso }
             .map { (date, list) -> DayStats(date, list.sumOf { it.totalMinutes }, list.sumOf { it.slotCount }) }
             .sortedBy { it.dateIso }

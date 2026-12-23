@@ -65,6 +65,7 @@ class DeSvitloSource : OffOrOnSource {
                 x.dateIso.compareTo(y.dateIso).let { if (it != 0) it else QueueKey.compare(x.group, y.group) }
             },
             sourceUpdatedAt = updatedAt,
+            sourceName = "Де Світло",
         )
     }
 

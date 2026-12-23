@@ -30,6 +30,7 @@ data class ScheduleSnapshot(
     val region: String,
     val days: List<DaySchedule>,
     val sourceUpdatedAt: String? = null,
+    val sourceName: String? = null,
 )
 
 enum class PowerState { ON, OFF, UNKNOWN }

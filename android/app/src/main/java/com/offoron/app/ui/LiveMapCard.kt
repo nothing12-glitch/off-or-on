@@ -7,7 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -31,8 +33,12 @@ fun LocationMapCard(
 ) {
     val context = LocalContext.current
     val coords = remember { mutableStateMapOf<String, GeoPoint>() }
+    var centered by remember { mutableStateOf(false) }
     val map = remember {
-        Configuration.getInstance().userAgentValue = "OffOrOnApp/0.5 (sideload build)"
+        Configuration.getInstance().load(
+            context, context.getSharedPreferences("osmdroid", android.content.Context.MODE_PRIVATE),
+        )
+        Configuration.getInstance().userAgentValue = "OffOrOnApp/0.6.2"
         MapView(context).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
@@ -43,6 +49,7 @@ fun LocationMapCard(
     }
 
     LaunchedEffect(locations.map { it.id }) {
+        centered = false
         val geocoder = android.location.Geocoder(context)
         locations.forEach { loc ->
             if (coords[loc.id] == null) {
@@ -59,7 +66,11 @@ fun LocationMapCard(
     }
 
     DisposableEffect(Unit) {
-        onDispose { map.onDetach() }
+        map.onResume()
+        onDispose {
+            map.onPause()
+            map.onDetach()
+        }
     }
 
     AndroidView(
@@ -82,7 +93,12 @@ fun LocationMapCard(
                 }
                 mv.overlays.add(marker)
             }
-            coords.values.firstOrNull()?.let { mv.controller.setCenter(it) }
+            if (!centered) {
+                locations.firstOrNull()?.let { coords[it.id] }?.let {
+                    mv.controller.setCenter(it)
+                    centered = true
+                }
+            }
             mv.invalidate()
         },
     )

@@ -4,13 +4,19 @@ struct RegionConfig {
     var regionId: Int
     var dsoId: Int
 
-    static func forRegion(_ region: String) -> RegionConfig {
+    // YASNO only publishes real schedules for Kyiv (ДТЕК КЕМ) and Dnipro.
+    // Mapping every oblast onto Kyiv data silently shows wrong schedules, so
+    // unsupported regions must fail and let the cache surface instead.
+    static func forRegion(_ region: String) -> RegionConfig? {
         switch region {
         case "dnipro", "dnipropetrovsk": return RegionConfig(regionId: 3, dsoId: 301)
-        default: return RegionConfig(regionId: 25, dsoId: 902) // Київ, ДТЕК КЕМ
+        case "kyiv", "kyiv-city": return RegionConfig(regionId: 25, dsoId: 902)
+        default: return nil
         }
     }
 }
+
+struct YasnoUnsupportedRegion: Error {}
 
 final class YasnoSource: OffOrOnSource {
 
@@ -21,7 +27,7 @@ final class YasnoSource: OffOrOnSource {
     }()
 
     func fetchSchedule(region: String) async throws -> ScheduleSnapshot {
-        let cfg = RegionConfig.forRegion(region)
+        guard let cfg = RegionConfig.forRegion(region) else { throw YasnoUnsupportedRegion() }
         let url = URL(string: "https://app.yasno.ua/api/blackout-service/public/shutdowns/regions/\(cfg.regionId)/dsos/\(cfg.dsoId)/planned-outages")!
         let root = try await getJSONObject(url)
 
@@ -41,7 +47,8 @@ final class YasnoSource: OffOrOnSource {
                         return OutageSlot(startIso: fmt(start), endIso: fmt(end))
                     }
                 if !slots.isEmpty {
-                    days.append(DaySchedule(dateIso: String(dateIso.prefix(10)), group: group, slots: slots))
+                    days.append(DaySchedule(dateIso: String(dateIso.prefix(10)), group: group,
+                                            slots: slots.sorted { $0.startIso < $1.startIso }))
                 }
             }
         }
@@ -49,12 +56,14 @@ final class YasnoSource: OffOrOnSource {
             fetchedAtMs: Int(Date().timeIntervalSince1970 * 1000),
             region: region,
             days: days.sorted { $0.dateIso == $1.dateIso ? QueueKey.compare($0.group, $1.group) : $0.dateIso < $1.dateIso },
-            sourceUpdatedAt: updatedOn
+            sourceUpdatedAt: updatedOn,
+            sourceName: "YASNO (резерв)"
         )
     }
 
     func fetchStatus(location: UserLocation) async throws -> LiveStatus {
         let nowMs = Int(Date().timeIntervalSince1970 * 1000)
+        guard RegionConfig.forRegion(location.region) != nil else { throw YasnoUnsupportedRegion() }
         guard let group = location.group else {
             return LiveStatus(state: .unknown, checkedAtMs: nowMs)
         }
@@ -73,7 +82,7 @@ final class YasnoSource: OffOrOnSource {
     }
 
     func fetchGroupMap(region: String) async throws -> [String: PowerState] {
-        let cfg = RegionConfig.forRegion(region)
+        guard let cfg = RegionConfig.forRegion(region) else { throw YasnoUnsupportedRegion() }
         let url = URL(string: "https://app.yasno.ua/api/blackout-service/public/shutdowns/probable-outages?regionId=\(cfg.regionId)")!
         let root = try await getJSONObject(url)
 

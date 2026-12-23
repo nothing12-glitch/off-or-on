@@ -4,12 +4,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -26,6 +30,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingScreen(viewModel: MainViewModel) {
     var name by remember { mutableStateOf("Дім") }
@@ -47,6 +54,12 @@ fun OnboardingScreen(viewModel: MainViewModel) {
     var groupText by remember { mutableStateOf("") }
     val pagerState = rememberPagerState(pageCount = { 3 })
     val scope = rememberCoroutineScope()
+    val ui by viewModel.state.collectAsState()
+
+    LaunchedEffect(region) {
+        groupText = ""
+        viewModel.loadQueues(region)
+    }
 
     Box(
         Modifier.fillMaxSize().background(
@@ -54,7 +67,7 @@ fun OnboardingScreen(viewModel: MainViewModel) {
         ),
     ) {
         Column(
-            Modifier.fillMaxSize().padding(24.dp),
+            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
@@ -92,7 +105,7 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                             Spacer(Modifier.height(20.dp))
                             RegionDropdown(selected = region, onSelect = { region = it })
                             Spacer(Modifier.height(16.dp))
-                            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Назва локації (дім, офіс)") })
+                            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Назва локації (дім, офіс)") }, modifier = Modifier.imePadding())
                             Spacer(Modifier.height(12.dp))
                             Text("Область будь-коли можна змінити на вкладці «Мапа».",
                                 style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A94A8))
@@ -104,23 +117,39 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                                 textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(10.dp))
                             Text(
-                                "Пиши так, як у графіку твого обленерго: звичайне число (27) або черга з крапкою (1.2). " +
-                                    "Є у платіжках, на сайті обленерго або в чаті ОСББ.\nМожна пропустити і додати пізніше.",
+                                "Обери свою чергу зі списку нижче — він взятий з актуального графіка для області " +
+                                    "«${com.offoron.app.data.Regions.name(region)}». Якщо немає у списку, впиши вручну " +
+                                    "(27 або 1.2 з платіжки). Можна пропустити і додати пізніше.",
                                 textAlign = TextAlign.Center, color = Color(0xFF8A94A8),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
-                            Spacer(Modifier.height(20.dp))
+                            Spacer(Modifier.height(16.dp))
+                            if (ui.regionQueues.isNotEmpty()) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.fillMaxWidth(0.85f),
+                                ) {
+                                    ui.regionQueues.forEach { q ->
+                                        FilterChip(
+                                            selected = groupText == q,
+                                            onClick = { groupText = q },
+                                            label = { Text(q) },
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(12.dp))
+                            }
                             OutlinedTextField(
                                 value = groupText,
                                 onValueChange = { raw ->
                                     groupText = raw.filter { it.isDigit() || it == '.' || it == ',' }.take(5)
                                 },
-                                label = { Text("напр. 1.2") },
+                                label = { Text("або впиши вручну, напр. 1.2") },
                                 singleLine = true,
                                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                                     keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
                                 ),
-                                modifier = Modifier.fillMaxWidth(0.5f),
+                                modifier = Modifier.fillMaxWidth(0.5f).imePadding(),
                             )
                         }
                     }

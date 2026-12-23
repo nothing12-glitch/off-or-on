@@ -23,7 +23,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) :
         OutageNotifier.rescheduleFor(applicationContext, target, snapshot.days, app.leadMinutes())
         val status = app.repository.status(target).getOrNull()
         if (status != null && app.alertsEnabled()) {
-            val prev = app.lastAlertState()
+            val prev = app.lastAlertState(target.id)
             if (prev != null && prev != "UNKNOWN" && status.state.name != "UNKNOWN" && prev != status.state.name) {
                 when (status.state) {
                     com.offoron.app.data.model.PowerState.OFF ->
@@ -35,7 +35,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) :
                     else -> Unit
                 }
             }
-            app.setLastAlertState(status.state.name)
+            app.setLastAlertState(target.id, status.state.name)
         }
         StatusWidgetReceiver.refreshWidgets(applicationContext)
         return Result.success()

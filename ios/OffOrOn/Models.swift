@@ -9,8 +9,10 @@ enum QueueKey {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: ",", with: ".")
             .trimmingCharacters(in: CharacterSet(charactersIn: "."))
-        guard !cleaned.isEmpty, cleaned.contains(where: { $0.isNumber }) else { return nil }
-        return cleaned
+        // Company prefixes ("uz-1.2", "cek-3") carry no user-facing meaning;
+        // the number starting at the first digit is what people recognize.
+        guard let firstDigit = cleaned.firstIndex(where: { $0.isNumber }) else { return nil }
+        return String(cleaned[firstDigit...])
     }
 
     /// "1" < "1.1" < "1.2" < "2" < "10" — numeric-aware ordering.
@@ -53,8 +55,33 @@ enum QueueKey {
 struct UserLocation: Identifiable, Codable, Equatable {
     var id: String
     var name: String
-    var region: String = "kyiv"
+    var region: String
     var group: String?
+
+    init(id: String, name: String, region: String, group: String?) {
+        self.id = id
+        self.name = name
+        self.region = region
+        self.group = group
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, name, region, group }
+
+    // Pre-0.6.1 builds persisted group as Int and sometimes omitted region;
+    // a strict decode would wipe the whole locations list on upgrade.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? "Локація"
+        region = try c.decodeIfPresent(String.self, forKey: .region) ?? "kyiv"
+        if let s = try? c.decode(String.self, forKey: .group) {
+            group = QueueKey.normalize(s)
+        } else if let n = try? c.decode(Int.self, forKey: .group) {
+            group = String(n)
+        } else {
+            group = nil
+        }
+    }
 }
 
 struct OutageSlot: Codable, Equatable {
@@ -74,6 +101,25 @@ struct DaySchedule: Codable, Equatable {
     var dateIso: String
     var group: String
     var slots: [OutageSlot]
+
+    init(dateIso: String, group: String, slots: [OutageSlot]) {
+        self.dateIso = dateIso
+        self.group = group
+        self.slots = slots
+    }
+
+    private enum CodingKeys: String, CodingKey { case dateIso, group, slots }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        dateIso = try c.decode(String.self, forKey: .dateIso)
+        if let s = try? c.decode(String.self, forKey: .group) {
+            group = QueueKey.normalize(s) ?? s
+        } else {
+            group = String(try c.decode(Int.self, forKey: .group))
+        }
+        slots = try c.decodeIfPresent([OutageSlot].self, forKey: .slots) ?? []
+    }
 }
 
 struct ScheduleSnapshot: Codable {
@@ -81,6 +127,7 @@ struct ScheduleSnapshot: Codable {
     var region: String
     var days: [DaySchedule]
     var sourceUpdatedAt: String?
+    var sourceName: String?
 }
 
 enum PowerState: String, Codable {

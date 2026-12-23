@@ -4,6 +4,8 @@ import com.offoron.app.data.model.LiveStatus
 import com.offoron.app.data.model.PowerState
 import com.offoron.app.data.model.ScheduleSnapshot
 import com.offoron.app.data.model.UserLocation
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 interface OffOrOnSource {
     suspend fun fetchSchedule(region: String): ScheduleSnapshot
@@ -16,9 +18,16 @@ class ScheduleRepository(
     private val cache: ScheduleCache,
 ) {
     suspend fun schedule(region: String, forceRefresh: Boolean = false): Result<ScheduleSnapshot> {
-        if (!forceRefresh) cache.load(region)?.takeIf { fresh(it) }?.let { return Result.success(it) }
-        return runCatching { source.fetchSchedule(region) }.onSuccess { cache.save(it) }
-            .recoverCatching { cache.load(region) ?: throw it }
+        if (!forceRefresh) {
+            val cached = withContext(Dispatchers.IO) { cache.load(region) }
+            cached?.takeIf { fresh(it) }?.let { return Result.success(it) }
+        }
+        return runCatching { source.fetchSchedule(region) }
+            .onSuccess { withContext(Dispatchers.IO) { cache.save(it) } }
+            .recoverCatching {
+                val fallback = withContext(Dispatchers.IO) { cache.load(region) }
+                fallback ?: throw it
+            }
     }
 
     suspend fun status(location: UserLocation): Result<LiveStatus> =

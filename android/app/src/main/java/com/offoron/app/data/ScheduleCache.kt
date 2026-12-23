@@ -7,7 +7,7 @@ import java.io.File
 
 class ScheduleCache(context: Context) {
 
-    private val dir = File(context.filesDir, "schedules").apply { mkdirs() }
+    private val dir: File by lazy { File(context.filesDir, "schedules").apply { mkdirs() } }
     private val json = Json { ignoreUnknownKeys = true }
 
     fun save(snapshot: ScheduleSnapshot) {

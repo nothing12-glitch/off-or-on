@@ -14,15 +14,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -63,6 +68,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,6 +80,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.offoron.app.data.model.PowerState
@@ -387,11 +394,18 @@ private fun HomeScreen(
 }
 
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
     val groups = state.groupMap.keys.sortedWith(com.offoron.app.data.QueueKey.comparator)
     val myGroup = state.selected?.group
-    var region by remember { mutableStateOf("kyiv-city") }
+    var region by remember { mutableStateOf(state.selected?.region ?: "kyiv-city") }
+    LaunchedEffect(state.selected?.region) {
+        state.selected?.region?.let {
+            region = it
+            if (com.offoron.app.data.Regions.isCovered(it)) viewModel.loadMap(it)
+        }
+    }
     val covered = com.offoron.app.data.Regions.isCovered(region)
     val offCount = state.groupMap.values.count { it == PowerState.OFF }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
@@ -453,34 +467,38 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
                     }
                 }
             } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 64.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    userScrollEnabled = false,
-                    modifier = Modifier.fillMaxWidth().height(
-                        (((groups.size + 4) / 5) * 62).coerceAtMost(520).dp
-                    ),
-                ) {
-                    gridItems(groups) { group ->
-                        val power = state.groupMap[group]
-                        val color = when (power) {
-                            PowerState.OFF -> Color(0xFFE53935)
-                            PowerState.ON -> Color(0xFF43A047)
-                            else -> Color.LightGray
-                        }
-                        Box(
-                            Modifier.size(56.dp)
-                                .background(color, CircleShape)
-                                .then(
-                                    if (group == myGroup) Modifier.border(3.dp, Color(0xFFFFC53D), CircleShape)
-                                    else Modifier
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(group, color = Color.White, fontWeight = FontWeight.Bold,
-                                style = if (group.length > 2) MaterialTheme.typography.bodyMedium
-                                        else MaterialTheme.typography.titleMedium)
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val cellPx = with(LocalDensity.current) { 70.dp.toPx() }
+                    val cols = (constraints.maxWidth / cellPx).toInt().coerceAtLeast(1)
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 64.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        userScrollEnabled = false,
+                        modifier = Modifier.fillMaxWidth().height(
+                            (((groups.size + cols - 1) / cols) * 62).coerceAtMost(520).dp
+                        ),
+                    ) {
+                        gridItems(groups) { group ->
+                            val power = state.groupMap[group]
+                            val color = when (power) {
+                                PowerState.OFF -> Color(0xFFE53935)
+                                PowerState.ON -> Color(0xFF43A047)
+                                else -> Color.LightGray
+                            }
+                            Box(
+                                Modifier.size(56.dp)
+                                    .background(color, CircleShape)
+                                    .then(
+                                        if (group == myGroup) Modifier.border(3.dp, Color(0xFFFFC53D), CircleShape)
+                                        else Modifier
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(group, color = Color.White, fontWeight = FontWeight.Bold,
+                                    style = if (group.length > 2) MaterialTheme.typography.bodyMedium
+                                            else MaterialTheme.typography.titleMedium)
+                            }
                         }
                     }
                 }
@@ -531,7 +549,7 @@ private fun ScheduleScreen(state: HomeUiState) {
                     java.time.Instant.ofEpochMilli(snap.fetchedAtEpochMs)
                         .atZone(java.time.ZoneId.of("Europe/Kyiv"))
                         .toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
-                } · «Де Світло»"
+                } · «${snap.sourceName ?: "Де Світло"}»"
             else "Обери локацію — графік підтягнеться автоматично.",
             style = MaterialTheme.typography.bodySmall, color = Color.Gray,
         )
@@ -574,7 +592,7 @@ private fun ScheduleScreen(state: HomeUiState) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
     var showDialog by remember { mutableStateOf(false) }
@@ -648,12 +666,32 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
     }
 
     if (showDialog) {
+        LaunchedEffect(newRegion) { viewModel.loadQueues(newRegion) }
         AlertDialog(
-            onDismissRequest = { showDialog = false },
+            onDismissRequest = {
+                showDialog = false
+                name = ""; groupText = ""
+            },
             title = { Text("Нова локація") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    Modifier.imePadding().safeDrawingPadding(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Назва (дім, офіс)") })
+                    RegionDropdown(selected = newRegion, onSelect = { newRegion = it })
+                    if (state.regionQueues.isNotEmpty()) {
+                        Text("Обери чергу з графіка:", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A94A8))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            state.regionQueues.forEach { q ->
+                                FilterChip(
+                                    selected = com.offoron.app.data.QueueKey.normalize(groupText) == q,
+                                    onClick = { groupText = q },
+                                    label = { Text(q) },
+                                )
+                            }
+                        }
+                    }
                     OutlinedTextField(value = groupText,
                         onValueChange = { raw ->
                             groupText = raw.filter { it.isDigit() || it == '.' || it == ',' }.take(5)
@@ -664,17 +702,17 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
                         ),
                         singleLine = true,
                         supportingText = { Text("Пиши як у графіку обленерго: 27 або 1.2 — можна пропустити") })
-                    RegionDropdown(selected = newRegion, onSelect = { newRegion = it })
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    if (name.isNotBlank()) {
+                TextButton(
+                    enabled = name.isNotBlank(),
+                    onClick = {
                         viewModel.addLocation(name.trim(), com.offoron.app.data.QueueKey.normalize(groupText), newRegion)
                         name = ""; groupText = ""
-                    }
-                    showDialog = false
-                }) { Text("Додати") }
+                        showDialog = false
+                    },
+                ) { Text("Додати") }
             },
             dismissButton = { TextButton(onClick = { showDialog = false }) { Text("Скасувати") } },
         )

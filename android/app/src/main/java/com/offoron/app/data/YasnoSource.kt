@@ -30,8 +30,9 @@ class YasnoSource : OffOrOnSource {
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun fetchSchedule(region: String): ScheduleSnapshot = withContext(Dispatchers.IO) {
+        val cfg = regionConfig(region) ?: error("YASNO has no schedule for region $region")
         val base = "https://app.yasno.ua/api/blackout-service/public/shutdowns"
-        val root = getJsonObject("$base/regions/${regionConfig(region).regionId}/dsos/${regionConfig(region).dsoId}/planned-outages")
+        val root = getJsonObject("$base/regions/${cfg.regionId}/dsos/${cfg.dsoId}/planned-outages")
         val days = mutableListOf<DaySchedule>()
         var updatedOn: String? = null
         for ((groupKey, value) in root) {
@@ -50,7 +51,7 @@ class YasnoSource : OffOrOnSource {
                         OutageSlot(fmt(start), fmt(end))
                     }
                     .orEmpty()
-                if (slots.isNotEmpty()) days.add(DaySchedule(dateIso, group, slots))
+                if (slots.isNotEmpty()) days.add(DaySchedule(dateIso, group, slots.sortedBy { it.startIso }))
             }
         }
         ScheduleSnapshot(
@@ -60,6 +61,7 @@ class YasnoSource : OffOrOnSource {
                 x.dateIso.compareTo(y.dateIso).let { if (it != 0) it else QueueKey.compare(x.group, y.group) }
             },
             sourceUpdatedAt = updatedOn,
+            sourceName = "YASNO (резерв)",
         )
     }
 
@@ -80,7 +82,7 @@ class YasnoSource : OffOrOnSource {
     }
 
     override suspend fun fetchGroupMap(region: String): Map<String, PowerState> = withContext(Dispatchers.IO) {
-        val cfg = regionConfig(region)
+        val cfg = regionConfig(region) ?: error("YASNO has no data for region $region")
         val root = getJsonObject("https://app.yasno.ua/api/blackout-service/public/shutdowns/probable-outages?regionId=${cfg.regionId}")
         val groups = root[cfg.regionId.toString()]?.jsonObject
             ?.get("dsos")?.jsonObject?.get(cfg.dsoId.toString())?.jsonObject
@@ -121,8 +123,11 @@ class YasnoSource : OffOrOnSource {
 
     private data class RegionConfig(val regionId: Int, val dsoId: Int)
 
-    private fun regionConfig(region: String): RegionConfig = when (region) {
+    private fun regionConfig(region: String): RegionConfig? = when (region) {
         "dnipro", "dnipropetrovsk" -> RegionConfig(3, 301)
-        else -> RegionConfig(25, 902) // Київ, ДТЕК КЕМ
+        "kyiv", "kyiv-city" -> RegionConfig(25, 902) // Київ, ДТЕК КЕМ
+        // YASNO only really publishes Kyiv/Dnipro. Returning Kyiv data for an
+        // oblast would be confidently wrong, so other regions must fail here.
+        else -> null
     }
 }

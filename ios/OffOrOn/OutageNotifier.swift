@@ -16,13 +16,15 @@ enum OutageNotifier {
         UNUserNotificationCenter.current().add(request)
     }
 
-    static func rescheduleFor(location: UserLocation, days: [DaySchedule], leadMinutes: Int) {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiersPrefix: "offoron-")
-        guard let group = location.group else { return }
+    static func cancelReminders(for locationId: String) {
+        removePending(prefix: reminderPrefix(locationId))
+    }
 
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
+    static func rescheduleFor(location: UserLocation, days: [DaySchedule], leadMinutes: Int, enabled: Bool) {
+        let center = UNUserNotificationCenter.current()
+        // Only this location's reminders: other locations keep theirs.
+        removePending(prefix: reminderPrefix(location.id))
+        guard enabled, let group = location.group else { return }
 
         var scheduled = 0
         for day in days where day.group == group {
@@ -40,7 +42,7 @@ enum OutageNotifier {
 
                 let interval = triggerAt.timeIntervalSinceNow
                 let request = UNNotificationRequest(
-                    identifier: "offoron-\(day.dateIso)-\(slot.startIso)",
+                    identifier: "\(reminderPrefix(location.id))\(day.dateIso)-\(slot.startIso)",
                     content: content,
                     trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, interval), repeats: false)
                 )
@@ -51,22 +53,26 @@ enum OutageNotifier {
         }
     }
 
+    private static func reminderPrefix(_ locationId: String) -> String {
+        "offoron-rem-\(locationId)-"
+    }
+
+    private static func removePending(prefix: String) {
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { requests in
+            let ids = requests.filter { $0.identifier.hasPrefix(prefix) }.map(\.identifier)
+            center.removePendingNotificationRequests(withIdentifiers: ids)
+        }
+    }
+
     private static func parse(day: String, iso: String) -> Date? {
         if let full = ISO8601DateFormatter().date(from: iso) { return full }
         let df = DateFormatter()
         df.locale = Locale(identifier: "uk_UA")
+        df.timeZone = TimeZone(identifier: "Europe/Kyiv")
         df.dateFormat = "yyyy-MM-dd'T'HH:mm"
         if let d = df.date(from: "\(day)T\(iso)") { return d }
         df.dateFormat = "yyyy-MM-dd HH:mm"
         return df.date(from: "\(day) \(iso)")
-    }
-}
-
-private extension UNUserNotificationCenter {
-    func removePendingNotificationRequests(withIdentifiersPrefix prefix: String) {
-        getPendingNotificationRequests { requests in
-            let ids = requests.filter { $0.identifier.hasPrefix(prefix) }.map(\.identifier)
-            self.removePendingNotificationRequests(withIdentifiers: ids)
-        }
     }
 }

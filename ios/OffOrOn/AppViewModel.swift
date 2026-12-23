@@ -13,12 +13,17 @@ final class AppViewModel: ObservableObject {
     @Published var snapshot: ScheduleSnapshot?
     @Published var status: LiveStatus?
     @Published var groupMap: [String: PowerState] = [:]
+    @Published var regionQueues: [String] = []
     @Published var loading = false
     @Published var errorText: String?
     @Published var leadMinutes = 10
     @Published var alertsEnabled = true
     @Published var showOnboarding = false
     private var lastAlertState: PowerState?
+    // Bumped on every refresh/selection change so stale network responses
+    // from a previous location can never overwrite the current one.
+    private var refreshGen = 0
+    private var queuesGen = 0
 
     init() {
         locations = store.locations
@@ -27,10 +32,16 @@ final class AppViewModel: ObservableObject {
         alertsEnabled = store.alertsEnabled
         showOnboarding = !store.onboardingDone && locations.isEmpty
         OutageNotifier.requestAuth()
-        if let region = selected?.region {
-            Task { await loadMap(region: region) }
+        if !ApiConfig.deSvitloKey.isEmpty,
+           let shared = UserDefaults(suiteName: SharedContainer.groupID) {
+            shared.set(ApiConfig.deSvitloKey, forKey: "de_svitlo_key")
         }
-        if selected != nil { Task { await refresh(force: false) } }
+        if let region = selected?.region {
+            Task {
+                await loadQueues(region: region)
+                await refresh(force: false)
+            }
+        }
     }
 
     func loadMap(region: String = "kyiv-city") async {
@@ -39,12 +50,23 @@ final class AppViewModel: ObservableObject {
         }
     }
 
+    func loadQueues(region: String) async {
+        queuesGen += 1
+        let gen = queuesGen
+        if case .success(let snap) = await repository.schedule(region: region), gen == queuesGen {
+            regionQueues = QueueKey.sorted(Set(snap.days.map(\.group)))
+        }
+    }
+
     func refresh(force: Bool) async {
         guard let selected else { return }
+        refreshGen += 1
+        let gen = refreshGen
         loading = true
         errorText = nil
         let scheduleResult = await repository.schedule(region: selected.region, forceRefresh: force)
         let mapResult = await repository.groupMap(region: selected.region)
+        guard gen == refreshGen, self.selected?.id == selected.id else { return }
         let freshMap: [String: PowerState]
         if case .success(let map) = mapResult, !map.isEmpty {
             groupMap = map
@@ -55,9 +77,15 @@ final class AppViewModel: ObservableObject {
         if case .success(let snapshot) = scheduleResult {
             self.snapshot = snapshot
             history.record(snapshot)
-            UserDefaults(suiteName: SharedContainer.groupID)?.set(selected.region, forKey: "widget_region")
+            if let shared = UserDefaults(suiteName: SharedContainer.groupID) {
+                shared.set(selected.region, forKey: "widget_region")
+                if !ApiConfig.deSvitloKey.isEmpty {
+                    shared.set(ApiConfig.deSvitloKey, forKey: "de_svitlo_key")
+                }
+            }
             WidgetCenter.shared.reloadAllTimelines()
-            OutageNotifier.rescheduleFor(location: selected, days: snapshot.days, leadMinutes: leadMinutes)
+            OutageNotifier.rescheduleFor(location: selected, days: snapshot.days,
+                                         leadMinutes: leadMinutes, enabled: alertsEnabled)
         }
         // Derive the live status from the group map we already fetched — one network call fewer.
         if let group = selected.group, !freshMap.isEmpty {
@@ -95,33 +123,56 @@ final class AppViewModel: ObservableObject {
         )
         store.upsert(location)
         locations = store.locations
-        if selected == nil { selected = location }
-        Task { await refresh(force: true) }
+        select(location.id)
     }
 
     func removeLocation(_ id: String) {
         store.remove(id)
         locations = store.locations
-        if selected?.id == id { selected = locations.first }
+        OutageNotifier.cancelReminders(for: id)
+        if selected?.id == id {
+            switchSelected(to: locations.first)
+        }
     }
 
     func select(_ id: String) {
         store.selectedId = id
-        selected = locations.first { $0.id == id }
-        Task { await refresh(force: true) }
+        switchSelected(to: locations.first { $0.id == id })
+    }
+
+    private func switchSelected(to location: UserLocation?) {
+        refreshGen += 1
+        lastAlertState = nil
+        selected = location
+        snapshot = nil
+        status = nil
+        groupMap = [:]
+        regionQueues = []
+        guard let region = location?.region else { return }
+        Task {
+            await loadQueues(region: region)
+            await refresh(force: true)
+        }
     }
 
     func setLead(_ minutes: Int) {
         leadMinutes = minutes
         store.leadMinutes = minutes
         if let selected, let snapshot {
-            OutageNotifier.rescheduleFor(location: selected, days: snapshot.days, leadMinutes: minutes)
+            OutageNotifier.rescheduleFor(location: selected, days: snapshot.days,
+                                         leadMinutes: minutes, enabled: alertsEnabled)
         }
     }
 
     func setAlerts(_ enabled: Bool) {
         alertsEnabled = enabled
         store.alertsEnabled = enabled
+        if !enabled {
+            for location in locations { OutageNotifier.cancelReminders(for: location.id) }
+        } else if let selected, let snapshot {
+            OutageNotifier.rescheduleFor(location: selected, days: snapshot.days,
+                                         leadMinutes: leadMinutes, enabled: true)
+        }
     }
 
     func finishOnboarding(name: String, region: String, group: String?) {
@@ -145,9 +196,18 @@ final class AppViewModel: ObservableObject {
         return history.summary(group, days: days)
     }
 
+    private func kyivNow() -> (date: Date, iso: String, minute: Int) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Kyiv")!
+        let now = Date()
+        let comps = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: now)
+        let iso = String(format: "%04d-%02d-%02d", comps.year!, comps.month!, comps.day!)
+        return (now, iso, comps.hour! * 60 + comps.minute!)
+    }
+
     func todaySlots() -> [OutageSlot] {
-        let today = Date().formatted(.iso8601.year().month().day())
         guard let selected, let group = selected.group else { return [] }
+        let today = kyivNow().iso
         return (snapshot?.days ?? [])
             .filter { $0.dateIso == today && $0.group == group }
             .flatMap(\.slots)
@@ -170,8 +230,27 @@ final class AppViewModel: ObservableObject {
             return h * 60 + m
         }
 
-        let upcoming = (snapshot.days.filter { $0.dateIso == todayIso && $0.group == group })
-            .flatMap(\.slots).compactMap(minutes).filter { $0 > nowMinutes }.sorted()
+        func endMinutes(_ slot: OutageSlot) -> Int? {
+            let parts = slot.endIso.split(separator: ":")
+            guard parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]) else { return nil }
+            return h * 60 + m
+        }
+
+        let todaySlotsList = (snapshot.days.filter { $0.dateIso == todayIso && $0.group == group })
+            .flatMap(\.slots)
+
+        // If an outage is happening right now, promise a return time instead.
+        if let active = todaySlotsList.first(where: { slot in
+            guard let s = minutes(slot), let e = endMinutes(slot) else { return false }
+            return s <= nowMinutes && nowMinutes < e
+        }), let end = endMinutes(active) {
+            let remaining = (end - nowMinutes + 24 * 60) % (24 * 60)
+            if remaining > 0 {
+                return String(format: "Світло повернуть о %02d:%02d — ще приблизно %d хв", end / 60, end % 60, remaining)
+            }
+        }
+
+        let upcoming = todaySlotsList.compactMap(minutes).filter { $0 > nowMinutes }.sorted()
         if let next = upcoming.first {
             let wait = next - nowMinutes
             return String(format: "Наступне вимкнення сьогодні о %02d:%02d (через %d хв)", next / 60, next % 60, wait)

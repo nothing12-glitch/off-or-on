@@ -19,6 +19,8 @@ object OutageNotifier {
 
     const val CHANNEL_ID = "outage_alerts"
     private const val ACTION_OUTAGE_ALERT = "com.offoron.app.OUTAGE_ALERT"
+    private const val ALARM_PREFS = "outage_alarms"
+    private val KYIV = ZoneId.of("Europe/Kyiv")
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -35,36 +37,93 @@ object OutageNotifier {
         days: List<DaySchedule>,
         leadMinutes: Int,
     ) {
+        cancelFor(context, location.id)
         val alarmManager = context.getSystemService(AlarmManager::class.java)
-        var requestCode = 1000
-        val now = LocalDateTime.now()
+        val prefs = context.getSharedPreferences(ALARM_PREFS, Context.MODE_PRIVATE)
+        val group = location.group ?: return
+        val now = LocalDateTime.now(KYIV)
+        val issued = mutableListOf<Int>()
         days.asSequence()
-            .filter { it.group == location.group }
+            .filter { it.group == group }
             .flatMap { day -> day.slots.asSequence().map { day to it } }
-            .mapNotNull { (day, slot) -> parseStart(day, slot)?.minusMinutes(leadMinutes.toLong()) }
-            .filter { it.isAfter(now) && it.isBefore(now.plusDays(3)) }
-            .forEach { trigger ->
+            .mapNotNull { (day, slot) ->
+                val start = parseStart(day, slot) ?: return@mapNotNull null
+                start to start.minusMinutes(leadMinutes.toLong())
+            }
+            .filter { (_, trigger) -> trigger.isAfter(now) && trigger.isBefore(now.plusDays(3)) }
+            .forEach { (start, trigger) ->
+                val requestCode = requestCodeFor(location.id, start)
                 val intent = Intent(context, OutageAlarmReceiver::class.java).apply {
                     action = ACTION_OUTAGE_ALERT
                     putExtra(OutageAlarmReceiver.EXTRA_TITLE, "Світло вимкнуть за ${leadMinutes} хв")
                     putExtra(
                         OutageAlarmReceiver.EXTRA_TEXT,
-                        "Група ${location.group ?: "?"} · ${location.name} · о ${
-                            trigger.plusMinutes(leadMinutes.toLong())
-                                .format(DateTimeFormatter.ofPattern("HH:mm"))
+                        "Група $group · ${location.name} · о ${
+                            start.format(DateTimeFormatter.ofPattern("HH:mm"))
                         }"
                     )
                 }
                 val pending = PendingIntent.getBroadcast(
-                    context, requestCode++, intent,
+                    context, requestCode, intent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
                 alarmManager.setAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
-                    trigger.atZone(ZoneId.systemDefault()).toEpochSecond() * 1000,
+                    trigger.atZone(KYIV).toInstant().toEpochMilli(),
                     pending,
                 )
+                issued += requestCode
             }
+        prefs.edit().putString("alarms_${location.id}", issued.joinToString(",")).apply()
+    }
+
+    fun cancelFor(context: Context, locationId: String) {
+        val prefs = context.getSharedPreferences(ALARM_PREFS, Context.MODE_PRIVATE)
+        val codes = prefs.getString("alarms_$locationId", null)
+            ?.split(',')?.mapNotNull { it.toIntOrNull() }.orEmpty()
+        if (codes.isEmpty()) return
+        val alarmManager = context.getSystemService(AlarmManager::class.java)
+        codes.forEach { code ->
+            val intent = Intent(context, OutageAlarmReceiver::class.java).apply { action = ACTION_OUTAGE_ALERT }
+            val pending = PendingIntent.getBroadcast(
+                context, code, intent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            )
+            pending?.let {
+                alarmManager.cancel(it)
+                it.cancel()
+            }
+        }
+        prefs.edit().remove("alarms_$locationId").apply()
+    }
+
+    fun cancelAll(context: Context) {
+        val prefs = context.getSharedPreferences(ALARM_PREFS, Context.MODE_PRIVATE)
+        prefs.all.keys.filter { it.startsWith("alarms_") }.forEach { key ->
+            val id = key.removePrefix("alarms_")
+            val codes = prefs.getString(key, null)
+                ?.split(',')?.mapNotNull { it.toIntOrNull() }.orEmpty()
+            if (codes.isNotEmpty()) {
+                val alarmManager = context.getSystemService(AlarmManager::class.java)
+                codes.forEach { code ->
+                    val intent = Intent(context, OutageAlarmReceiver::class.java).apply { action = ACTION_OUTAGE_ALERT }
+                    val pending = PendingIntent.getBroadcast(
+                        context, code, intent,
+                        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+                    )
+                    pending?.let {
+                        alarmManager.cancel(it)
+                        it.cancel()
+                    }
+                }
+            }
+            prefs.edit().remove(key).apply()
+        }
+    }
+
+    private fun requestCodeFor(locationId: String, start: LocalDateTime): Int {
+        val raw = (locationId.hashCode() * 31 + start.hashCode()) % 1_000_000
+        return if (raw <= 0) -raw + 1000 else raw + 1000
     }
 
     fun postNow(context: Context, title: String, text: String) {

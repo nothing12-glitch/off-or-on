@@ -33,6 +33,7 @@ jobs:
             -destination "generic/platform=iOS" \
             -derivedDataPath dd \
             CODE_SIGNING_ALLOWED=NO \
+            DES_VITLO_KEY="$DES_VITLO_KEY" \
             | tee build.log
 
       - name: Package unsigned .ipa
@@ -47,6 +48,12 @@ jobs:
           /usr/libexec/PlistBuddy -c "Delete :DE_SVITLO_KEY" "Payload/OffOrOn.app/Info.plist" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :DE_SVITLO_KEY string $DES_VITLO_KEY" "Payload/OffOrOn.app/Info.plist"
           test -n "$(/usr/libexec/PlistBuddy -c "Print :DE_SVITLO_KEY" "Payload/OffOrOn.app/Info.plist")"
+          APEX="Payload/OffOrOn.app/PlugIns/OffOrOnWidget.appex/Info.plist"
+          if [ -f "$APEX" ]; then
+            /usr/libexec/PlistBuddy -c "Delete :DE_SVITLO_KEY" "$APEX" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :DE_SVITLO_KEY string $DES_VITLO_KEY" "$APEX"
+            test -n "$(/usr/libexec/PlistBuddy -c "Print :DE_SVITLO_KEY" "$APEX")"
+          fi
           zip -qr OffOrOn-unsigned.ipa Payload
           rm -rf Payload
 
