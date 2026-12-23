@@ -81,7 +81,7 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                             Text("Off or On?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
                             Spacer(Modifier.height(10.dp))
                             Text(
-                                "Знає, коли вимкнуть і повернуть світло —\nза графіками YASNO та ДТЕК, без зайвого.",
+                                "Показує, коли вимкнуть і повернуть світло —\nза графіками «Де Світло» та YASNO, без реклами й зайвого.",
                                 textAlign = TextAlign.Center, color = Color(0xFF8A94A8),
                             )
                         }
@@ -93,6 +93,9 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                             RegionDropdown(selected = region, onSelect = { region = it })
                             Spacer(Modifier.height(16.dp))
                             OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Назва локації (дім, офіс)") })
+                            Spacer(Modifier.height(12.dp))
+                            Text("Область будь-коли можна змінити на вкладці «Мапа».",
+                                style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A94A8))
                         }
                         else -> {
                             Icon(Icons.Filled.Numbers, null, tint = Color(0xFFEF6C00), modifier = Modifier.size(64.dp))

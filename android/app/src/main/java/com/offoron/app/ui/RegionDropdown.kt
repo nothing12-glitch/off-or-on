@@ -39,12 +39,16 @@ fun RegionDropdown(
             modifier = Modifier.height(360.dp).verticalScroll(rememberScrollState()),
         ) {
             Regions.all.forEach { region ->
+                val isSelected = Regions.normalize(selected) == Regions.normalize(region.slug)
                 DropdownMenuItem(
                     text = {
                         Text(
-                            region.name,
-                            color = if (Regions.normalize(selected) == Regions.normalize(region.slug))
-                                MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            if (region.covered) region.name else "${region.name} · незабаром",
+                            color = when {
+                                !region.covered -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                                isSelected -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
                         )
                     },
                     onClick = {

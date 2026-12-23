@@ -80,14 +80,29 @@ struct GroupMapView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Picker("Регіон", selection: $region) {
                         ForEach(Regions.all, id: \.slug) { r in
-                            Text(r.name).tag(r.slug)
+                            Text(r.covered ? r.name : "\(r.name) · незабаром").tag(r.slug)
                         }
                     }
                     .pickerStyle(.menu)
                     .onChange(of: region) { _, new in
-                        Task { await vm.loadMap(region: new) }
+                        if Regions.isCovered(new) {
+                            Task { await vm.loadMap(region: new) }
+                        }
                     }
-                    LiveMapCard()
+                    if Regions.isCovered(region) {
+                        LiveMapCard()
+                    } else {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Графіків для «\(Regions.name(region))» поки немає")
+                                .font(.subheadline.bold())
+                            Text("Відкриті джерела ще не публікують плани відключень для цієї області. Ми стежимо — щойно дані зʼявляться, область оновиться автоматично. Поки що обери іншу область.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
                     Text(vm.groupMap.isEmpty
                          ? "Дані ще не завантажено."
                          : "Зараз вимкнено груп: \(vm.groupMap.values.filter { $0 == .off }.count) з \(vm.groupMap.count)")
@@ -103,12 +118,13 @@ struct GroupMapView: View {
                                 .background(power == .off ? Color.red : power == .on ? Color.green : Color.gray.opacity(0.5), in: Circle())
                         }
                     }
-                    HStack(spacing: 16) {
+                    HStack(spacing: 14) {
                         Label("Увімкнено", systemImage: "circle.fill").foregroundStyle(.green)
                         Label("Вимкнено", systemImage: "circle.fill").foregroundStyle(.red)
+                        Label("Можливе / немає даних", systemImage: "circle.fill").foregroundStyle(.gray)
                     }
                     .font(.caption)
-                    Text("Джерело: «Де Світло» / YASNO")
+                    Text("Кожне коло — група відключень, колір — статус просто зараз. Джерело: «Де Світло», резерв — YASNO.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }

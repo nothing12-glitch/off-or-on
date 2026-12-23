@@ -67,7 +67,7 @@ struct OnboardingView: View {
                 .foregroundStyle(.white)
             Picker("Регіон", selection: $region) {
                 ForEach(Regions.all, id: \.slug) { r in
-                    Text(r.name).tag(r.slug)
+                    Text(r.covered ? r.name : "\(r.name) · незабаром").tag(r.slug)
                 }
             }
             .pickerStyle(.menu)
@@ -75,6 +75,11 @@ struct OnboardingView: View {
             TextField("Назва локації (дім, офіс)", text: $name)
                 .textFieldStyle(.roundedBorder)
                 .padding(.horizontal, 40)
+            Text(Regions.isCovered(region)
+                 ? "Область будь-коли можна змінити на вкладці «Мапа»."
+                 : "Для цієї області графіків ще немає — вони зʼявляться автоматично.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
         .padding(30)
     }
