@@ -1,0 +1,36 @@
+name: Android build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Inject DeSvitlo API key
+        env:
+          DES_VITLO_KEY: ${{ secrets.DES_VITLO_API_KEY }}
+        run: echo "desvitlo.api.key=$DES_VITLO_KEY" >> android/local.properties
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OffOrOn-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
