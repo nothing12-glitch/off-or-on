@@ -32,6 +32,7 @@ struct RootView: View {
         }
         .tint(.orange)
         .preferredColorScheme(.dark)
+        .background(nightGradient.ignoresSafeArea())
     }
 }
 
@@ -42,7 +43,14 @@ extension View {
                 .fill(.ultraThinMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(.white.opacity(0.12), lineWidth: 1)
+                        .fill(Color.white.opacity(0.05))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.06)],
+                                           startPoint: .top, endPoint: .bottom),
+                            lineWidth: 1)
                 )
         }
     }
@@ -113,7 +121,12 @@ struct HomeView: View {
                     statusCard
                 }
                 if let errorText = vm.errorText {
-                    Text(errorText).foregroundStyle(.red).font(.footnote)
+                    Text(errorText)
+                        .foregroundStyle(.red).font(.footnote)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .glassCard()
+                        .listRowBackground(Color.clear)
                 }
                 if let hint = vm.nextOutageHint() {
                     Label {
@@ -135,10 +148,18 @@ struct HomeView: View {
                              ? "Додайте локацію на вкладці «Локації»."
                              : "Сьогодні відключень за графіком немає.")
                             .foregroundStyle(.secondary)
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .glassCard()
+                            .listRowBackground(Color.clear)
                     } else {
                         ForEach(Array(slots.enumerated()), id: \.offset) { _, slot in
                             Label(slot.display, systemImage: "smallcircle.filled.circle")
                                 .foregroundStyle(.orange)
+                                .padding(12)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .glassCard()
+                                .listRowBackground(Color.clear)
                         }
                     }
                 }
