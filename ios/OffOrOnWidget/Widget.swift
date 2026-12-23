@@ -35,7 +35,7 @@ struct OffOrOnWidgetProvider: TimelineProvider {
         Task { await deliver(completion) }
     }
 
-    func timeline(in context: Context, completion: @escaping (Timeline<WidgetSnapshotEntry>) -> Void) {
+    func getTimeline(in context: Context, completion: @escaping (Timeline<WidgetSnapshotEntry>) -> Void) {
         Task {
             await deliver { entry in
                 let next = Date().addingTimeInterval(30 * 60)
@@ -45,7 +45,7 @@ struct OffOrOnWidgetProvider: TimelineProvider {
     }
 
     func previewTimeline(in context: Context, completion: @escaping (Timeline<WidgetSnapshotEntry>) -> Void) {
-        timeline(in: context, completion: completion)
+        getTimeline(in: context, completion: completion)
     }
 
     private func deliver(_ completion: @escaping (WidgetSnapshotEntry) -> Void) async {
