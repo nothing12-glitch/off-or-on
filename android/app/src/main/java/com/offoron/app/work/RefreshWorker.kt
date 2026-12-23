@@ -28,7 +28,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) :
                 when (status.state) {
                     com.offoron.app.data.model.PowerState.OFF ->
                         OutageNotifier.postNow(applicationContext, "Світло вимкнули ⚡",
-                            "${target.name} · група ${target.groupNumber ?: "?"}")
+                            "${target.name} · група ${target.group ?: "?"}")
                     com.offoron.app.data.model.PowerState.ON ->
                         OutageNotifier.postNow(applicationContext, "Світло повернули 💡",
                             "${target.name} · усе гаразд")

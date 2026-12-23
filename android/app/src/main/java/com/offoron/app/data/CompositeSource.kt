@@ -24,7 +24,7 @@ class CompositeSource(
             fallback.fetchStatus(location)
         }
 
-    override suspend fun fetchGroupMap(region: String): Map<Int, PowerState> =
+    override suspend fun fetchGroupMap(region: String): Map<String, PowerState> =
         try {
             primary.fetchGroupMap(region).ifEmpty { fallback.fetchGroupMap(region) }
         } catch (e: Exception) {

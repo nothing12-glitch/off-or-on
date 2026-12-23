@@ -24,7 +24,7 @@ struct OnboardingView: View {
                     else {
                         vm.finishOnboarding(name: name.trimmingCharacters(in: .whitespaces).isEmpty ? "Дім" : name,
                                            region: region,
-                                           groupNumber: Int(groupText))
+                                           group: QueueKey.normalize(groupText))
                     }
                 } label: {
                     Text(page < 2 ? "Далі" : "Готово!")
@@ -53,7 +53,7 @@ struct OnboardingView: View {
             Text("Off or On?")
                 .font(.largeTitle.bold())
                 .foregroundStyle(.white)
-            Text("Знає, коли вимкнуть і повернуть світло —\nза графіками YASNO та ДТЕК, без зайвого.")
+            Text("Знає, коли вимкнуть і повернуть світло —\nза графіками «Де Світло» та YASNO, без зайвого.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
         }
@@ -93,17 +93,21 @@ struct OnboardingView: View {
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.white)
-            Text("Є у платіжках, на сайті ДТЕК або в чаті ОСББ. Можна пропустити і додати пізніше.")
+            Text("Пиши так, як у графіку твого обленерго: звичайне число (27) або черга з крапкою (1.2). " +
+                 "Є у платіжках, на сайті обленерго або в чаті ОСББ. Можна пропустити і додати пізніше.")
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
-            TextField("напр. 27", text: $groupText)
+            TextField("напр. 1.2", text: $groupText)
+                .onChange(of: groupText) { _, raw in
+                    groupText = String(raw.filter { $0.isNumber || $0 == "." || $0 == "," }.prefix(5))
+                }
                 #if canImport(UIKit)
-                .keyboardType(.numberPad)
+                .keyboardType(.numbersAndPunctuation)
                 #endif
                 .textFieldStyle(.roundedBorder)
                 .multilineTextAlignment(.center)
-                .frame(width: 140)
+                .frame(width: 160)
         }
         .padding(30)
     }

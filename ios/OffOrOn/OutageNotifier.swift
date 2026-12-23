@@ -19,13 +19,13 @@ enum OutageNotifier {
     static func rescheduleFor(location: UserLocation, days: [DaySchedule], leadMinutes: Int) {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiersPrefix: "offoron-")
-        guard let group = location.groupNumber else { return }
+        guard let group = location.group else { return }
 
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
 
         var scheduled = 0
-        for day in days where day.groupNumber == group {
+        for day in days where day.group == group {
             for slot in day.slots {
                 guard let start = parse(day: day.dateIso, iso: slot.startIso) else { continue }
                 let triggerAt = start.addingTimeInterval(TimeInterval(-leadMinutes * 60))

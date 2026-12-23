@@ -24,9 +24,9 @@ final class DeSvitloSource: OffOrOnSource {
             guard let day = root[dayKey] as? [String: Any],
                   let dateIso = (day["date"] as? String).map({ String($0.prefix(10)) }) else { continue }
             updatedAt = day["updatedAt"] as? String ?? updatedAt
-            var byGroup: [Int: [OutageSlot]] = [:]
+            var byGroup: [String: [OutageSlot]] = [:]
             for q in queues(of: day) {
-                guard let group = group(of: q) else { continue }
+                guard let group = queueKey(of: q) else { continue }
                 for o in q["outages"] as? [[String: Any]] ?? [] {
                     if isSwitchingOrPossible(o) { continue }
                     guard let start = o["start"] as? String, let end = o["end"] as? String else { continue }
@@ -34,21 +34,21 @@ final class DeSvitloSource: OffOrOnSource {
                 }
             }
             for (group, slots) in byGroup where !slots.isEmpty {
-                days.append(DaySchedule(dateIso: dateIso, groupNumber: group,
+                days.append(DaySchedule(dateIso: dateIso, group: group,
                                         slots: slots.sorted { $0.startIso < $1.startIso }))
             }
         }
         return ScheduleSnapshot(
             fetchedAtMs: Int(Date().timeIntervalSince1970 * 1000),
             region: region,
-            days: days.sorted { $0.dateIso == $1.dateIso ? $0.groupNumber < $1.groupNumber : $0.dateIso < $1.dateIso },
+            days: days.sorted { $0.dateIso == $1.dateIso ? QueueKey.compare($0.group, $1.group) : $0.dateIso < $1.dateIso },
             sourceUpdatedAt: updatedAt
         )
     }
 
     func fetchStatus(location: UserLocation) async throws -> LiveStatus {
         let nowMs = Int(Date().timeIntervalSince1970 * 1000)
-        guard let group = location.groupNumber else {
+        guard let group = location.group else {
             return LiveStatus(state: .unknown, checkedAtMs: nowMs)
         }
         let state: PowerState
@@ -64,7 +64,7 @@ final class DeSvitloSource: OffOrOnSource {
         )
     }
 
-    func fetchGroupMap(region: String) async throws -> [Int: PowerState] {
+    func fetchGroupMap(region: String) async throws -> [String: PowerState] {
         let root = try await getJSONObject("\(base)/schedules/today-tomorrow/\(Regions.normalize(region))")
         guard let day = (root["today"] as? [String: Any]) ?? (root["tomorrow"] as? [String: Any]) else { return [:] }
         var calendar = Calendar(identifier: .gregorian)
@@ -77,10 +77,10 @@ final class DeSvitloSource: OffOrOnSource {
                                calendar.component(.hour, from: now),
                                calendar.component(.minute, from: now))
 
-        var result: [Int: PowerState] = [:]
+        var result: [String: PowerState] = [:]
         func rank(_ p: PowerState) -> Int { switch p { case .off: return 2; case .unknown: return 1; case .on: return 0 } }
         for q in queues(of: day) {
-            guard let group = group(of: q) else { continue }
+            guard let group = queueKey(of: q) else { continue }
             var plannedOff = false
             var possibleNow = false
             for o in q["outages"] as? [[String: Any]] ?? [] {
@@ -99,10 +99,11 @@ final class DeSvitloSource: OffOrOnSource {
         ((day["queues"] as? [[String: Any]]) ?? []) + ((day["additionalQueues"] as? [[String: Any]]) ?? [])
     }
 
-    private func group(of queue: [String: Any]) -> Int? {
-        guard let id = queue["id"] as? String else { return nil }
-        let digits = id.prefix { $0.isNumber }
-        return Int(digits)
+    /// subqueue is the number users see on their schedules; id may carry a company prefix ("uz-1.2").
+    private func queueKey(of queue: [String: Any]) -> String? {
+        if let sub = queue["subqueue"] as? String, let key = QueueKey.normalize(sub) { return key }
+        if let id = queue["id"] as? String, let key = QueueKey.normalize(id) { return key }
+        return nil
     }
 
     private func isSwitchingOrPossible(_ outage: [String: Any]) -> Bool {
@@ -146,7 +147,7 @@ final class CompositeSource: OffOrOnSource {
         catch { return try await fallback.fetchStatus(location: location) }
     }
 
-    func fetchGroupMap(region: String) async throws -> [Int: PowerState] {
+    func fetchGroupMap(region: String) async throws -> [String: PowerState] {
         do {
             let map = try await primary.fetchGroupMap(region: region)
             return map.isEmpty ? try await fallback.fetchGroupMap(region: region) : map

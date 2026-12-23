@@ -35,7 +35,7 @@ class YasnoSource : OffOrOnSource {
         val days = mutableListOf<DaySchedule>()
         var updatedOn: String? = null
         for ((groupKey, value) in root) {
-            val group = groupKey.substringBefore(".").toIntOrNull() ?: continue
+            val group = groupKey.substringBefore(".").trim().takeIf { it.isNotEmpty() } ?: continue
             val entry = value as? JsonObject ?: continue
             updatedOn = entry["updatedOn"]?.jsonPrimitive?.contentOrNull ?: updatedOn
             for (dayKey in listOf("today", "tomorrow")) {
@@ -56,13 +56,15 @@ class YasnoSource : OffOrOnSource {
         ScheduleSnapshot(
             fetchedAtEpochMs = System.currentTimeMillis(),
             region = region,
-            days = days.sortedWith(compareBy({ it.dateIso }, { it.groupNumber })),
+            days = days.sortedWith { x, y ->
+                x.dateIso.compareTo(y.dateIso).let { if (it != 0) it else QueueKey.compare(x.group, y.group) }
+            },
             sourceUpdatedAt = updatedOn,
         )
     }
 
     override suspend fun fetchStatus(location: UserLocation): LiveStatus = withContext(Dispatchers.IO) {
-        val group = location.groupNumber
+        val group = location.group
             ?: return@withContext LiveStatus(PowerState.UNKNOWN, System.currentTimeMillis())
         val map = try {
             fetchGroupMap(location.region)
@@ -77,7 +79,7 @@ class YasnoSource : OffOrOnSource {
         )
     }
 
-    override suspend fun fetchGroupMap(region: String): Map<Int, PowerState> = withContext(Dispatchers.IO) {
+    override suspend fun fetchGroupMap(region: String): Map<String, PowerState> = withContext(Dispatchers.IO) {
         val cfg = regionConfig(region)
         val root = getJsonObject("https://app.yasno.ua/api/blackout-service/public/shutdowns/probable-outages?regionId=${cfg.regionId}")
         val groups = root[cfg.regionId.toString()]?.jsonObject
@@ -91,7 +93,7 @@ class YasnoSource : OffOrOnSource {
 
         buildMap {
             for ((groupKey, value) in groups) {
-                val group = groupKey.substringBefore(".").toIntOrNull() ?: continue
+                val group = groupKey.substringBefore(".").trim().takeIf { it.isNotEmpty() } ?: continue
                 val daySlots = (value as? JsonObject)
                     ?.get("slots")?.jsonObject?.get(jsDay.toString())
                     as? kotlinx.serialization.json.JsonArray ?: continue

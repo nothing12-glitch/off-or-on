@@ -3,7 +3,7 @@ import Foundation
 protocol OffOrOnSource {
     func fetchSchedule(region: String) async throws -> ScheduleSnapshot
     func fetchStatus(location: UserLocation) async throws -> LiveStatus
-    func fetchGroupMap(region: String) async throws -> [Int: PowerState]
+    func fetchGroupMap(region: String) async throws -> [String: PowerState]
 }
 
 final class ScheduleRepository {
@@ -38,7 +38,7 @@ final class ScheduleRepository {
         }
     }
 
-    func groupMap(region: String) async -> Result<[Int: PowerState], Error> {
+    func groupMap(region: String) async -> Result<[String: PowerState], Error> {
         do {
             return .success(try await source.fetchGroupMap(region: region))
         } catch {

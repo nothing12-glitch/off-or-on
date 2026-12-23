@@ -2,11 +2,6 @@ package com.offoron.app.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -214,7 +209,7 @@ private fun StatsScreen(viewModel: MainViewModel) {
     var range by remember { mutableIntStateOf(14) }
     val stats = viewModel.statsForSelected(range)
     val (totalMin, totalSlots) = viewModel.summaryForSelected(range)
-    val hasGroup = viewModel.state.collectAsState().value.selected?.groupNumber != null
+    val hasGroup = viewModel.state.collectAsState().value.selected?.group != null
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -318,17 +313,11 @@ private fun HomeScreen(
                         PowerState.ON -> "УВІМКНЕНО" to Color(0xFF43A047)
                         PowerState.UNKNOWN -> "НЕМАЄ ДАНИХ" to Color.Gray
                     }
-                    val pulse = rememberInfiniteTransition(label = "pulse")
-                    val glow by pulse.animateFloat(
-                        0.3f, 1f,
-                        infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-                        label = "glow",
-                    )
                     Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(contentAlignment = Alignment.Center) {
                             Box(
                                 Modifier.size(96.dp).background(
-                                    Brush.radialGradient(listOf(color.copy(alpha = 0.45f * glow), Color.Transparent)),
+                                    Brush.radialGradient(listOf(color.copy(alpha = 0.45f), Color.Transparent)),
                                     CircleShape,
                                 ),
                             )
@@ -365,10 +354,10 @@ private fun HomeScreen(
         }
         item { Text("Сьогодні", style = MaterialTheme.typography.titleMedium) }
         val today = viewModel.todaySlots().flatMap { it.slots }
-        if (selected?.groupNumber == null && selected != null) {
+        if (selected?.group == null && selected != null) {
             item {
                 Text("Для цієї локації не вказано номер групи — тож точний статус «зараз» недоступний. " +
-                    "Відкрий «Локації» → редагуй і додай номер групи з платіжки або сайту обленерго.",
+                    "Відкрий «Локації» → додай локацію з номером черги з платіжки або сайту обленерго (буває у форматі 1.2).",
                     style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A94A8))
             }
         }
@@ -400,7 +389,8 @@ private fun HomeScreen(
 
 @Composable
 private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
-    val groups = (1..60).toList()
+    val groups = state.groupMap.keys.sortedWith(com.offoron.app.data.QueueKey.comparator)
+    val myGroup = state.selected?.group
     var region by remember { mutableStateOf("kyiv-city") }
     val covered = com.offoron.app.data.Regions.isCovered(region)
     val offCount = state.groupMap.values.count { it == PowerState.OFF }
@@ -453,26 +443,49 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
             Spacer(Modifier.height(8.dp))
         }
         item {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 64.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth().height(520.dp),
-            ) {
-                gridItems(groups) { group ->
-                    val power = state.groupMap[group]
-                    val color = when (power) {
-                        PowerState.OFF -> Color(0xFFE53935)
-                        PowerState.ON -> Color(0xFF43A047)
-                        else -> Color.LightGray
-                    }
-                    Box(
-                        Modifier.size(56.dp).background(color, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("${group}", color = Color.White, fontWeight = FontWeight.Bold)
+            if (groups.isEmpty()) {
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Свіжий графік ще не завантажено", fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(4.dp))
+                        Text("Натисни ⏺ оновлення вгорі — тут зʼявляться всі черги області з їхнім статусом просто зараз.",
+                            style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A94A8))
                     }
                 }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 64.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    userScrollEnabled = false,
+                    modifier = Modifier.fillMaxWidth().height(
+                        (((groups.size + 4) / 5) * 62).coerceAtMost(520).dp
+                    ),
+                ) {
+                    gridItems(groups) { group ->
+                        val power = state.groupMap[group]
+                        val color = when (power) {
+                            PowerState.OFF -> Color(0xFFE53935)
+                            PowerState.ON -> Color(0xFF43A047)
+                            else -> Color.LightGray
+                        }
+                        Box(
+                            Modifier.size(56.dp)
+                                .background(color, CircleShape)
+                                .then(
+                                    if (group == myGroup) Modifier.border(3.dp, Color(0xFFFFC53D), CircleShape)
+                                    else Modifier
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(group, color = Color.White, fontWeight = FontWeight.Bold,
+                                style = if (group.length > 2) MaterialTheme.typography.bodyMedium
+                                        else MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text("☝️ Обведена жовтим — твоя черга.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A94A8))
             }
         }
         item {
@@ -505,8 +518,8 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
 @Composable
 private fun ScheduleScreen(state: HomeUiState) {
     val days = state.snapshot?.days?.sortedBy { it.dateIso } ?: emptyList()
-    val groups = days.map { it.groupNumber }.distinct().sorted()
-    var group by remember { mutableStateOf<Int?>(null) }
+    val groups = days.map { it.group }.distinct().sortedWith(com.offoron.app.data.QueueKey.comparator)
+    var group by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("Графік відключень", style = MaterialTheme.typography.titleMedium)
@@ -527,12 +540,12 @@ private fun ScheduleScreen(state: HomeUiState) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = group == null, onClick = { group = null }, label = { Text("Всі") })
                 groups.forEach { g ->
-                    FilterChip(selected = group == g, onClick = { group = g }, label = { Text("Г$g") })
+                    FilterChip(selected = group == g, onClick = { group = g }, label = { Text("Черга $g") })
                 }
             }
             Spacer(Modifier.height(12.dp))
         }
-        val shown = days.filter { group == null || it.groupNumber == group }
+        val shown = days.filter { group == null || it.group == group }
         if (shown.isEmpty()) {
             Text("Графік ще не завантажено. Відкрий вкладку «Головна» і натисни ⏺ оновлення — або перевір, чи для твоєї області є дані на вкладці «Мапа».")
         } else {
@@ -545,7 +558,7 @@ private fun ScheduleScreen(state: HomeUiState) {
                                 "${it.dayOfMonth} ${it.month.getDisplayName(TextStyle.SHORT, localeUk)}" +
                                     " · ${it.dayOfWeek.getDisplayName(TextStyle.SHORT, localeUk)}"
                             } ?: day.dateIso
-                            Text("$label · Група ${day.groupNumber}", fontWeight = FontWeight.SemiBold)
+                            Text("$label · Черга ${day.group}", fontWeight = FontWeight.SemiBold)
                             if (day.slots.isEmpty()) {
                                 Text("—", color = Color.Gray)
                             } else {
@@ -585,7 +598,7 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
                 ListItem(
                     headlineContent = { Text(loc.name) },
                     supportingContent = {
-                        Text("Група ${loc.groupNumber ?: "?"} · ${com.offoron.app.data.Regions.name(loc.region)}")
+                        Text("Група ${loc.group ?: "?"} · ${com.offoron.app.data.Regions.name(loc.region)}")
                     },
                     trailingContent = {
                         Row {
@@ -641,15 +654,23 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Назва (дім, офіс)") })
-                    OutlinedTextField(value = groupText, onValueChange = { groupText = it.filter(Char::isDigit).take(2) },
-                        label = { Text("Номер групи (необовʼязково)") })
+                    OutlinedTextField(value = groupText,
+                        onValueChange = { raw ->
+                            groupText = raw.filter { it.isDigit() || it == '.' || it == ',' }.take(5)
+                        },
+                        label = { Text("Номер групи/черги, напр. 1.2") },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                        ),
+                        singleLine = true,
+                        supportingText = { Text("Пиши як у графіку обленерго: 27 або 1.2 — можна пропустити") })
                     RegionDropdown(selected = newRegion, onSelect = { newRegion = it })
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     if (name.isNotBlank()) {
-                        viewModel.addLocation(name.trim(), groupText.toIntOrNull(), newRegion)
+                        viewModel.addLocation(name.trim(), com.offoron.app.data.QueueKey.normalize(groupText), newRegion)
                         name = ""; groupText = ""
                     }
                     showDialog = false

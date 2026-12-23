@@ -28,7 +28,7 @@ final class YasnoSource: OffOrOnSource {
         var days: [DaySchedule] = []
         var updatedOn: String?
         for (groupKey, value) in root {
-            guard let group = Int(groupKey.split(separator: ".").first.map(String.init) ?? ""),
+            guard let group = QueueKey.normalize(String(groupKey.split(separator: ".").first ?? "")),
                   let entry = value as? [String: Any] else { continue }
             updatedOn = entry["updatedOn"] as? String ?? updatedOn
             for dayKey in ["today", "tomorrow"] {
@@ -41,24 +41,24 @@ final class YasnoSource: OffOrOnSource {
                         return OutageSlot(startIso: fmt(start), endIso: fmt(end))
                     }
                 if !slots.isEmpty {
-                    days.append(DaySchedule(dateIso: String(dateIso.prefix(10)), groupNumber: group, slots: slots))
+                    days.append(DaySchedule(dateIso: String(dateIso.prefix(10)), group: group, slots: slots))
                 }
             }
         }
         return ScheduleSnapshot(
             fetchedAtMs: Int(Date().timeIntervalSince1970 * 1000),
             region: region,
-            days: days.sorted { $0.dateIso == $1.dateIso ? $0.groupNumber < $1.groupNumber : $0.dateIso < $1.dateIso },
+            days: days.sorted { $0.dateIso == $1.dateIso ? QueueKey.compare($0.group, $1.group) : $0.dateIso < $1.dateIso },
             sourceUpdatedAt: updatedOn
         )
     }
 
     func fetchStatus(location: UserLocation) async throws -> LiveStatus {
         let nowMs = Int(Date().timeIntervalSince1970 * 1000)
-        guard let group = location.groupNumber else {
+        guard let group = location.group else {
             return LiveStatus(state: .unknown, checkedAtMs: nowMs)
         }
-        let map: [Int: PowerState]
+        let map: [String: PowerState]
         do {
             map = try await fetchGroupMap(region: location.region)
         } catch {
@@ -72,7 +72,7 @@ final class YasnoSource: OffOrOnSource {
         )
     }
 
-    func fetchGroupMap(region: String) async throws -> [Int: PowerState] {
+    func fetchGroupMap(region: String) async throws -> [String: PowerState] {
         let cfg = RegionConfig.forRegion(region)
         let url = URL(string: "https://app.yasno.ua/api/blackout-service/public/shutdowns/probable-outages?regionId=\(cfg.regionId)")!
         let root = try await getJSONObject(url)
@@ -88,9 +88,9 @@ final class YasnoSource: OffOrOnSource {
         let jsDay = calendar.component(.weekday, from: now) - 1 // 0 = Sunday
         let minute = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
 
-        var result: [Int: PowerState] = [:]
+        var result: [String: PowerState] = [:]
         for (groupKey, value) in groups {
-            guard let group = Int(groupKey.split(separator: ".").first.map(String.init) ?? ""),
+            guard let group = QueueKey.normalize(String(groupKey.split(separator: ".").first ?? "")),
                   let groupObj = value as? [String: Any],
                   let slots = groupObj["slots"] as? [String: Any],
                   let daySlots = slots["\(jsDay)"] as? [[String: Any]] else { continue }

@@ -104,17 +104,23 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                                 textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(10.dp))
                             Text(
-                                "Є у платіжках, на сайті ДТЕК або в чаті ОСББ.\nМожна пропустити і додати пізніше.",
+                                "Пиши так, як у графіку твого обленерго: звичайне число (27) або черга з крапкою (1.2). " +
+                                    "Є у платіжках, на сайті обленерго або в чаті ОСББ.\nМожна пропустити і додати пізніше.",
                                 textAlign = TextAlign.Center, color = Color(0xFF8A94A8),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             Spacer(Modifier.height(20.dp))
                             OutlinedTextField(
                                 value = groupText,
-                                onValueChange = { groupText = it.filter(Char::isDigit).take(2) },
-                                label = { Text("напр. 27") },
+                                onValueChange = { raw ->
+                                    groupText = raw.filter { it.isDigit() || it == '.' || it == ',' }.take(5)
+                                },
+                                label = { Text("напр. 1.2") },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth(0.4f),
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                                ),
+                                modifier = Modifier.fillMaxWidth(0.5f),
                             )
                         }
                     }
@@ -125,7 +131,8 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                     if (pagerState.currentPage < 2) {
                         scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
                     } else {
-                        viewModel.finishOnboarding(name.trim().ifBlank { "Дім" }, region, groupText.toIntOrNull())
+                        viewModel.finishOnboarding(name.trim().ifBlank { "Дім" }, region,
+                            com.offoron.app.data.QueueKey.normalize(groupText))
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),

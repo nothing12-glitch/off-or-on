@@ -41,9 +41,9 @@ class DeSvitloSource : OffOrOnSource {
             val day = root[dayKey]?.jsonObject ?: continue
             val dateIso = day["date"]?.jsonPrimitive?.contentOrNull?.take(10) ?: continue
             updatedAt = day["updatedAt"]?.jsonPrimitive?.contentOrNull ?: updatedAt
-            val byGroup = mutableMapOf<Int, MutableList<OutageSlot>>()
+            val byGroup = mutableMapOf<String, MutableList<OutageSlot>>()
             for (q in queuesOf(day)) {
-                val group = groupOf(q) ?: continue
+                val group = queueKeyOf(q) ?: continue
                 val planned = q["outages"] as? JsonArray ?: continue
                 planned.mapNotNull { it as? JsonObject }.forEach { o ->
                     if (o.switchingOrPossible()) return@forEach
@@ -61,13 +61,15 @@ class DeSvitloSource : OffOrOnSource {
         ScheduleSnapshot(
             fetchedAtEpochMs = System.currentTimeMillis(),
             region = region,
-            days = days.sortedWith(compareBy({ it.dateIso }, { it.groupNumber })),
+            days = days.sortedWith { x, y ->
+                x.dateIso.compareTo(y.dateIso).let { if (it != 0) it else QueueKey.compare(x.group, y.group) }
+            },
             sourceUpdatedAt = updatedAt,
         )
     }
 
     override suspend fun fetchStatus(location: UserLocation): LiveStatus = withContext(Dispatchers.IO) {
-        val group = location.groupNumber
+        val group = location.group
             ?: return@withContext LiveStatus(PowerState.UNKNOWN, System.currentTimeMillis())
         val state = try {
             fetchGroupMap(location.region)[group]
@@ -81,7 +83,7 @@ class DeSvitloSource : OffOrOnSource {
         )
     }
 
-    override suspend fun fetchGroupMap(region: String): Map<Int, PowerState> = withContext(Dispatchers.IO) {
+    override suspend fun fetchGroupMap(region: String): Map<String, PowerState> = withContext(Dispatchers.IO) {
         val root = getJsonObject("$base/schedules/today-tomorrow/${Regions.normalize(region)}")
         val today = (root["today"] ?: root["tomorrow"])?.jsonObject ?: return@withContext emptyMap()
         val kyivNow = LocalTime.now(ZoneId.of("Europe/Kyiv"))
@@ -91,7 +93,7 @@ class DeSvitloSource : OffOrOnSource {
 
         buildMap {
             for (q in queuesOf(today)) {
-                val group = groupOf(q) ?: continue
+                val group = queueKeyOf(q) ?: continue
                 var plannedOff = false
                 var possibleNow = false
                 ((q["outages"] as? JsonArray) ?: JsonArray(emptyList()))
@@ -130,9 +132,11 @@ class DeSvitloSource : OffOrOnSource {
             .plus((day["additionalQueues"] as? JsonArray) ?: JsonArray(emptyList()))
             .mapNotNull { it as? JsonObject }
 
-    private fun groupOf(queue: JsonObject): Int? {
-        val id = queue["id"]?.jsonPrimitive?.contentOrNull ?: return null
-        return QUEUE_GROUP.find(id)?.groupValues?.get(1)?.toIntOrNull()
+    /** subqueue is the number users see on their schedules; id may carry a company prefix ("uz-1.2"). */
+    private fun queueKeyOf(queue: JsonObject): String? {
+        val sub = queue["subqueue"]?.jsonPrimitive?.contentOrNull
+        return QueueKey.normalize(sub ?: "")
+            ?: QueueKey.normalize(queue["id"]?.jsonPrimitive?.contentOrNull ?: "")
     }
 
     private fun getJsonObject(url: String): JsonObject {
@@ -151,6 +155,5 @@ class DeSvitloSource : OffOrOnSource {
 
     private companion object {
         const val base = "https://desvitlo.in.ua/api/v1"
-        val QUEUE_GROUP = Regex("^(\\d+)")
     }
 }

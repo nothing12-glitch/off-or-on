@@ -8,7 +8,7 @@ import com.offoron.app.data.model.UserLocation
 interface OffOrOnSource {
     suspend fun fetchSchedule(region: String): ScheduleSnapshot
     suspend fun fetchStatus(location: UserLocation): LiveStatus
-    suspend fun fetchGroupMap(region: String): Map<Int, PowerState>
+    suspend fun fetchGroupMap(region: String): Map<String, PowerState>
 }
 
 class ScheduleRepository(
@@ -24,7 +24,7 @@ class ScheduleRepository(
     suspend fun status(location: UserLocation): Result<LiveStatus> =
         runCatching { source.fetchStatus(location) }
 
-    suspend fun groupMap(region: String): Result<Map<Int, PowerState>> =
+    suspend fun groupMap(region: String): Result<Map<String, PowerState>> =
         runCatching { source.fetchGroupMap(region) }
 
     private fun fresh(snapshot: ScheduleSnapshot): Boolean =

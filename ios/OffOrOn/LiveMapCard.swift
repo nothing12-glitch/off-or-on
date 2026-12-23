@@ -36,23 +36,15 @@ struct LiveMapCard: View {
                 }
             }
         }
-        .mapStyle(.standard(elevation: .realistic, showsTraffic: false))
+        .mapStyle(.standard(elevation: .flat, showsTraffic: false))
         .frame(height: 280)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(.white.opacity(0.12), lineWidth: 1)
         )
-        .overlay(alignment: .bottomLeading) {
-            if coords.isEmpty && !vm.locations.isEmpty {
-                Text("Готую координати…")
-                    .font(.caption)
-                    .padding(8)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .padding(10)
-            }
-        }
-        .task(id: vm.locations.count) { await geocode() }
+        .onAppear(perform: resolveCoords)
+        .onChange(of: vm.locations.map(\.id)) { _, _ in resolveCoords() }
     }
 
     private var pins: [MapPin] {
@@ -62,7 +54,7 @@ struct LiveMapCard: View {
     }
 
     private func color(for loc: UserLocation) -> Color {
-        guard let group = loc.groupNumber else { return .gray }
+        guard let group = loc.group else { return .gray }
         switch vm.groupMap[group] ?? .unknown {
         case .off: return .red
         case .on: return .green
@@ -70,19 +62,21 @@ struct LiveMapCard: View {
         }
     }
 
-    private func geocode() async {
-        let geocoder = CLGeocoder()
+    private func resolveCoords() {
+        var changed = false
         for loc in vm.locations where coords[loc.id] == nil {
-            if let place = try? await geocoder.geocodeAddressString(loc.name).first,
-               let c = place.location?.coordinate {
-                coords[loc.id] = c
-            } else if let center = Regions.center(loc.region) {
+            if let center = Regions.center(loc.region) {
                 coords[loc.id] = CLLocationCoordinate2D(latitude: center.lat, longitude: center.lng)
+                changed = true
             }
-            try? await Task.sleep(nanoseconds: 500_000_000)
         }
+        guard changed || pins.isEmpty else { return }
         if let first = coords.values.first {
-            withAnimation { camera = .region(MKCoordinateRegion(center: first, span: MKCoordinateSpan(latitudeDelta: 0.12, longitudeDelta: 0.12))) }
+            withAnimation {
+                camera = .region(MKCoordinateRegion(
+                    center: first,
+                    span: MKCoordinateSpan(latitudeDelta: 0.12, longitudeDelta: 0.12)))
+            }
         }
     }
 }

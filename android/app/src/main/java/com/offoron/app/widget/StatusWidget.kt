@@ -43,15 +43,15 @@ class StatusWidget : GlanceAppWidget() {
         val kyiv = ZonedDateTime.now(ZoneId.of("Europe/Kyiv"))
         val today = kyiv.toLocalDate().toString()
         val nowMin = kyiv.hour * 60 + kyiv.minute
-        val group = location?.groupNumber
+        val group = location?.group
 
         val todays = snapshot?.days
-            ?.filter { it.dateIso == today && (group == null || it.groupNumber == group) }
+            ?.filter { it.dateIso == today && (group == null || it.group == group) }
             ?.flatMap { it.slots }.orEmpty()
         val isOff = todays.any { minutesOf(it.startIso) <= nowMin && nowMin < minutesOf(it.endIso) }
         val nextMin = todays.mapNotNull { minutesOf(it.startIso) }.filter { it > nowMin }.sorted().firstOrNull()
         val tomorrow = snapshot?.days
-            ?.filter { it.dateIso == kyiv.toLocalDate().plusDays(1).toString() && (group == null || it.groupNumber == group) }
+            ?.filter { it.dateIso == kyiv.toLocalDate().plusDays(1).toString() && (group == null || it.group == group) }
             ?.flatMap { it.slots }?.mapNotNull { minutesOf(it.startIso) }?.sorted()?.firstOrNull()
 
         provideContent {
@@ -73,7 +73,7 @@ class StatusWidget : GlanceAppWidget() {
                     Spacer(GlanceModifier.width(8))
                     location?.let {
                         Text(
-                            text = it.name + (it.groupNumber?.let { g -> " · група $g" } ?: ""),
+                            text = it.name + (it.group?.let { g -> " · група $g" } ?: ""),
                             style = TextStyle(color = c("#9EA6AE")),
                         )
                     }

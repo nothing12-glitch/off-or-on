@@ -25,7 +25,7 @@ enum SharedContainer {
 
 struct HistoryEntry: Codable, Equatable {
     var dateIso: String
-    var groupNumber: Int
+    var group: String
     var totalMinutes: Int
     var slotCount: Int
 }
@@ -47,8 +47,8 @@ final class HistoryStore {
             let total = day.slots.reduce(0) { acc, slot in
                 acc + max(0, minutesOf(slot.endIso) - minutesOf(slot.startIso))
             }
-            let entry = HistoryEntry(dateIso: day.dateIso, groupNumber: day.groupNumber, totalMinutes: total, slotCount: day.slots.count)
-            if let idx = entries.firstIndex(where: { $0.dateIso == entry.dateIso && $0.groupNumber == entry.groupNumber }) {
+            let entry = HistoryEntry(dateIso: day.dateIso, group: day.group, totalMinutes: total, slotCount: day.slots.count)
+            if let idx = entries.firstIndex(where: { $0.dateIso == entry.dateIso && $0.group == entry.group }) {
                 entries[idx] = entry
             } else {
                 entries.append(entry)
@@ -65,13 +65,13 @@ final class HistoryStore {
         }
     }
 
-    func statsForGroup(_ group: Int, days: Int = 30) -> [DayStats] {
+    func statsForGroup(_ group: String, days: Int = 30) -> [DayStats] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Kyiv")!
         let cutoff = ISO8601DateFormatter.yyyyMMdd.string(
             from: calendar.date(byAdding: .day, value: -days, to: Date())!
         )
-        let filtered = readAll().filter { $0.groupNumber == group && $0.dateIso >= cutoff }
+        let filtered = readAll().filter { $0.group == group && $0.dateIso >= cutoff }
         return Dictionary(grouping: filtered, by: \.dateIso)
             .map { date, list in
                 DayStats(dateIso: date,
@@ -81,7 +81,7 @@ final class HistoryStore {
             .sorted { $0.dateIso < $1.dateIso }
     }
 
-    func summary(_ group: Int, days: Int = 30) -> (minutes: Int, slots: Int) {
+    func summary(_ group: String, days: Int = 30) -> (minutes: Int, slots: Int) {
         let stats = statsForGroup(group, days: days)
         return (stats.reduce(0) { $0 + $1.totalMinutes }, stats.reduce(0) { $0 + $1.slotCount })
     }

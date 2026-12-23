@@ -39,7 +39,7 @@ object OutageNotifier {
         var requestCode = 1000
         val now = LocalDateTime.now()
         days.asSequence()
-            .filter { it.groupNumber == location.groupNumber }
+            .filter { it.group == location.group }
             .flatMap { day -> day.slots.asSequence().map { day to it } }
             .mapNotNull { (day, slot) -> parseStart(day, slot)?.minusMinutes(leadMinutes.toLong()) }
             .filter { it.isAfter(now) && it.isBefore(now.plusDays(3)) }
@@ -49,7 +49,7 @@ object OutageNotifier {
                     putExtra(OutageAlarmReceiver.EXTRA_TITLE, "Світло вимкнуть за ${leadMinutes} хв")
                     putExtra(
                         OutageAlarmReceiver.EXTRA_TEXT,
-                        "Група ${location.groupNumber ?: "?"} · ${location.name} · о ${
+                        "Група ${location.group ?: "?"} · ${location.name} · о ${
                             trigger.plusMinutes(leadMinutes.toLong())
                                 .format(DateTimeFormatter.ofPattern("HH:mm"))
                         }"

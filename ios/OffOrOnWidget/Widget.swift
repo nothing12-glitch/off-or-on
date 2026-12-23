@@ -58,7 +58,7 @@ struct OffOrOnWidgetProvider: TimelineProvider {
 }
 
 struct NextOutageInfo {
-    let groupNumber: Int
+    let group: String
     let startMinutes: Int
     let isToday: Bool
 }
@@ -84,18 +84,18 @@ func nextOutage(_ snapshot: ScheduleSnapshot?, at date: Date) -> NextOutageInfo?
     }
     let upcomingToday = snapshot.days
         .filter { $0.dateIso == kyiv.iso }
-        .flatMap { day in day.slots.compactMap(minutes).map { (day.groupNumber, $0) } }
+        .flatMap { day in day.slots.compactMap(minutes).map { (day.group, $0) } }
         .filter { $0.1 > kyiv.minute }
         .sorted { $0.1 < $1.1 }
     if let first = upcomingToday.first {
-        return NextOutageInfo(groupNumber: first.0, startMinutes: first.1, isToday: true)
+        return NextOutageInfo(group: first.0, startMinutes: first.1, isToday: true)
     }
     let tomorrow = snapshot.days
         .filter { $0.dateIso == kyiv.tomorrowIso }
-        .flatMap { day in day.slots.compactMap(minutes).map { (day.groupNumber, $0) } }
+        .flatMap { day in day.slots.compactMap(minutes).map { (day.group, $0) } }
         .sorted { $0.1 < $1.1 }
     if let first = tomorrow.first {
-        return NextOutageInfo(groupNumber: first.0, startMinutes: first.1, isToday: false)
+        return NextOutageInfo(group: first.0, startMinutes: first.1, isToday: false)
     }
     return nil
 }
@@ -116,7 +116,7 @@ struct OffOrOnWidgetView: View {
                 Text("\(String(format: "%02d:%02d", info.startMinutes / 60, info.startMinutes % 60))")
                     .font(family == .systemSmall ? .title2 : .largeTitle).bold()
                     .foregroundStyle(.primary)
-                Text("група \(info.groupNumber) · \(info.isToday ? "сьогодні" : "завтра")")
+                Text("група \(info.group) · \(info.isToday ? "сьогодні" : "завтра")")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
                 Text("Вимкнень не найближчим часом")
@@ -139,7 +139,7 @@ struct OffOrOnWidget: Widget {
             OffOrOnWidgetView(entry: entry)
         }
         .configurationDisplayName("Найближче вимкнення")
-        .description("Показує найближчий слот вимкнення за графіком YASNO.")
+        .description("Показує найближчий слот вимкнення за графіком «Де Світло».")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

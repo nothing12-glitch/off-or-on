@@ -26,7 +26,7 @@ import org.osmdroid.views.overlay.Marker
 @Composable
 fun LocationMapCard(
     locations: List<UserLocation>,
-    groupMap: Map<Int, PowerState>,
+    groupMap: Map<String, PowerState>,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -69,7 +69,7 @@ fun LocationMapCard(
             mv.overlays.clear()
             coords.forEach { (id, point) ->
                 val loc = locations.firstOrNull { it.id == id } ?: return@forEach
-                val color = when (loc.groupNumber?.let { groupMap[it] } ?: PowerState.UNKNOWN) {
+                val color = when (loc.group?.let { groupMap[it] } ?: PowerState.UNKNOWN) {
                     PowerState.OFF -> 0xFFE53935.toInt()
                     PowerState.ON -> 0xFF43A047.toInt()
                     PowerState.UNKNOWN -> 0xFF9E9E9E.toInt()

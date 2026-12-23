@@ -108,14 +108,35 @@ struct GroupMapView: View {
                          : "Зараз вимкнено груп: \(vm.groupMap.values.filter { $0 == .off }.count) з \(vm.groupMap.count)")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    LazyVGrid(columns: columns, spacing: 8) {
-                        ForEach(1...60, id: \.self) { group in
-                            let power = vm.groupMap[group] ?? .unknown
-                            Text("\(group)")
-                                .font(.headline)
-                                .foregroundStyle(.white)
-                                .frame(width: 44, height: 44)
-                                .background(power == .off ? Color.red : power == .on ? Color.green : Color.gray.opacity(0.5), in: Circle())
+                    if vm.groupMap.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Свіжий графік ще не завантажено")
+                                .font(.subheadline.bold())
+                            Text("Потягни список вниз або натисни ⏺ на «Головній» — тут зʼявляться всі черги області з їхнім статусом просто зараз.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .glassCard()
+                    } else {
+                        LazyVGrid(columns: columns, spacing: 8) {
+                            ForEach(QueueKey.sorted(vm.groupMap.keys)) { group in
+                                let power = vm.groupMap[group] ?? .unknown
+                                Text(group)
+                                    .font(group.count > 2 ? .subheadline.bold() : .headline)
+                                    .foregroundStyle(.white)
+                                    .frame(width: 44, height: 44)
+                                    .background(power == .off ? Color.red : power == .on ? Color.green : Color.gray.opacity(0.5), in: Circle())
+                                    .overlay(
+                                        Circle().strokeBorder(vm.selected?.group == group ? Color.yellow : .clear, lineWidth: 2.5)
+                                    )
+                            }
+                        }
+                        if vm.selected?.group != nil {
+                            Text("☝️ Обведена жовтим — твоя черга.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     HStack(spacing: 14) {
@@ -174,6 +195,15 @@ struct HomeView: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 Section("Сьогодні") {
+                    if vm.selected != nil && vm.selected?.group == nil {
+                        Text("Для цієї локації не вказано номер групи — тож точний статус «зараз» недоступний. Додай номер черги з платіжки або сайту обленерго (буває у форматі 1.2).")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .glassCard()
+                            .listRowBackground(Color.clear)
+                    }
                     let slots = vm.todaySlots()
                     if slots.isEmpty {
                         Text(vm.selected == nil
@@ -274,9 +304,12 @@ struct AddLocationView: View {
         NavigationStack {
             Form {
                 TextField("Назва (дім, офіс)", text: $name)
-                TextField("Номер групи (необовʼязково)", text: $groupText)
+                TextField("Номер групи/черги, напр. 1.2", text: $groupText)
+                    .onChange(of: groupText) { _, raw in
+                        groupText = String(raw.filter { $0.isNumber || $0 == "." || $0 == "," }.prefix(5))
+                    }
                     #if canImport(UIKit)
-                    .keyboardType(.numberPad)
+                    .keyboardType(.numbersAndPunctuation)
                     #endif
             }
             .navigationTitle("Нова локація")
@@ -288,7 +321,7 @@ struct AddLocationView: View {
                     Button("Додати") {
                         let trimmed = name.trimmingCharacters(in: .whitespaces)
                         guard !trimmed.isEmpty else { return }
-                        vm.addLocation(name: trimmed, groupNumber: Int(groupText))
+                        vm.addLocation(name: trimmed, group: QueueKey.normalize(groupText))
                         dismiss()
                     }
                 }
@@ -299,32 +332,50 @@ struct AddLocationView: View {
 
 struct ScheduleView: View {
     @EnvironmentObject var vm: AppViewModel
-    @State private var groupFilter: Int?
+    @State private var groupFilter: String?
 
     var body: some View {
         NavigationStack {
             let days = (vm.snapshot?.days ?? []).sorted { $0.dateIso < $1.dateIso }
-            let groups = Array(Set(days.map(\.groupNumber))).sorted()
-            let shown = days.filter { groupFilter == nil || $0.groupNumber == groupFilter }
+            let groups = QueueKey.sorted(Set(days.map(\.group)))
+            let shown = days.filter { groupFilter == nil || $0.group == groupFilter }
             List {
                 Section {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack {
-                            Chip(title: "Всі", selected: groupFilter == nil) { groupFilter = nil }
-                            ForEach(groups, id: \.self) { g in
-                                Chip(title: "Г\(g)", selected: groupFilter == g) { groupFilter = g }
-                            }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Графік відключень")
+                            .font(.headline)
+                        if let snap = vm.snapshot {
+                            Text("Область: \(Regions.name(snap.region)) · оновлено \(updateTime(snap.fetchedAtMs)) · «Де Світло»")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text("Обери локацію — графік підтягнеться автоматично.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     .listRowBackground(Color.clear)
+                    if !groups.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack {
+                                Chip(title: "Всі", selected: groupFilter == nil) { groupFilter = nil }
+                                ForEach(groups, id: \.self) { g in
+                                    Chip(title: "Черга \(g)", selected: groupFilter == g) { groupFilter = g }
+                                }
+                            }
+                        }
+                        .listRowBackground(Color.clear)
+                    }
                 }
                 if shown.isEmpty {
-                    Text("Графік ще не завантажено.")
+                    Text("Графік ще не завантажено. Онови екран свайпом вниз — або перевір, чи для твоєї області є дані на вкладці «Мапа».")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                         .listRowBackground(Color.clear)
                 } else {
                     ForEach(Array(shown.enumerated()), id: \.offset) { _, day in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(dayLabel(day.dateIso) + " · Група \(day.groupNumber)")
+                            Text(dayLabel(day.dateIso) + " · Черга \(day.group)")
                                 .font(.headline)
                             if day.slots.isEmpty {
                                 Text("—").foregroundStyle(.secondary)
@@ -346,6 +397,11 @@ struct ScheduleView: View {
             .navigationTitle("Графік відключень")
             .refreshable { await vm.refresh(force: true) }
         }
+    }
+
+    private func updateTime(_ ms: Int) -> String {
+        let date = Date(timeIntervalSince1970: TimeInterval(ms) / 1000)
+        return date.formatted(date: .omitted, time: .shortened)
     }
 
     private func dayLabel(_ iso: String) -> String {
@@ -403,7 +459,7 @@ struct LocationsView: View {
                                 VStack(alignment: .leading) {
                                     Text(loc.name)
                                         .foregroundStyle(.primary)
-                                    Text("Група \(loc.groupNumber.map(String.init) ?? "?") · \(Regions.name(loc.region))")
+                                    Text("Група \(loc.group ?? "?") · \(Regions.name(loc.region))")
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
@@ -422,12 +478,15 @@ struct LocationsView: View {
                 }
                 Section {
                     TextField("Назва (дім, офіс)", text: $name)
-                    TextField("Номер групи", text: $groupText)
-                        .keyboardType(.numberPad)
+                    TextField("Номер групи/черги, напр. 1.2", text: $groupText)
+                        .onChange(of: groupText) { _, raw in
+                            groupText = String(raw.filter { $0.isNumber || $0 == "." || $0 == "," }.prefix(5))
+                        }
+                        .keyboardType(.numbersAndPunctuation)
                     Button("Додати") {
                         let trimmed = name.trimmingCharacters(in: .whitespaces)
                         guard !trimmed.isEmpty else { return }
-                        vm.addLocation(name: trimmed, groupNumber: Int(groupText))
+                        vm.addLocation(name: trimmed, group: QueueKey.normalize(groupText))
                         name = ""; groupText = ""
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)

@@ -16,7 +16,7 @@ struct StatisticsView: View {
                             Chip(title: "\(r) дн", selected: range == r) { range = r }
                         }
                     }
-                    if vm.selected?.groupNumber == nil {
+                    if vm.selected?.group == nil {
                         Text("Вибери локацію з номером групи, щоб побачити статистику.")
                             .foregroundStyle(.secondary)
                     } else if stats.isEmpty {

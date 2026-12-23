@@ -7,7 +7,7 @@ data class UserLocation(
     val id: String,
     val name: String,
     val region: String = "kyiv",
-    val groupNumber: Int? = null,
+    val group: String? = null,
     val addressQuery: String? = null,
 )
 
@@ -20,7 +20,7 @@ data class OutageSlot(
 @Serializable
 data class DaySchedule(
     val dateIso: String,
-    val groupNumber: Int,
+    val group: String,
     val slots: List<OutageSlot>,
 )
 
