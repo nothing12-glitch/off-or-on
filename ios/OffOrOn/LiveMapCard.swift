@@ -17,7 +17,7 @@ struct LiveMapCard: View {
         Map(position: $camera) {
             ForEach(pins) { pin in
                 MapCircle(center: pin.coord, radius: 1500)
-                    .fill(color(for: pin.loc).opacity(0.16))
+                    .foregroundStyle(color(for: pin.loc).opacity(0.16))
                 MapCircle(center: pin.coord, radius: 1500)
                     .stroke(color(for: pin.loc), lineWidth: 1.5)
                 Annotation(pin.loc.name, coordinate: pin.coord) {
