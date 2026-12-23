@@ -120,7 +120,7 @@ class YasnoSource : OffOrOnSource {
     private data class RegionConfig(val regionId: Int, val dsoId: Int)
 
     private fun regionConfig(region: String): RegionConfig = when (region) {
-        "dnipro" -> RegionConfig(3, 301)
+        "dnipro", "dnipropetrovsk" -> RegionConfig(3, 301)
         else -> RegionConfig(25, 902) // Київ, ДТЕК КЕМ
     }
 }

@@ -58,7 +58,7 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
         }
     }
 
-    fun loadMap(region: String = "kyiv") {
+    fun loadMap(region: String = "kyiv-city") {
         viewModelScope.launch {
             app.repository.groupMap(region).getOrNull()?.let { map ->
                 if (map.isNotEmpty()) {
@@ -110,7 +110,7 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
         }
     }
 
-    fun addLocation(name: String, groupNumber: Int?, region: String = "kyiv") {
+    fun addLocation(name: String, groupNumber: Int?, region: String = "kyiv-city") {
         viewModelScope.launch {
             app.locationStore.upsert(
                 UserLocation(

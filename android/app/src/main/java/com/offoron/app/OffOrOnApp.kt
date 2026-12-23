@@ -5,6 +5,8 @@ import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.offoron.app.data.CompositeSource
+import com.offoron.app.data.DeSvitloSource
 import com.offoron.app.data.HistoryStore
 import com.offoron.app.data.LocationStore
 import com.offoron.app.data.ScheduleCache
@@ -26,7 +28,10 @@ class OffOrOnApp : Application() {
         super.onCreate()
         locationStore = LocationStore(this)
         historyStore = HistoryStore(this)
-        repository = ScheduleRepository(YasnoSource(), ScheduleCache(this))
+        repository = ScheduleRepository(
+            CompositeSource(DeSvitloSource(), YasnoSource()),
+            ScheduleCache(this),
+        )
 
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             RefreshWorker.UNIQUE_NAME,

@@ -43,7 +43,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun OnboardingScreen(viewModel: MainViewModel) {
     var name by remember { mutableStateOf("Дім") }
-    var region by remember { mutableStateOf("kyiv") }
+    var region by remember { mutableStateOf("kyiv-city") }
     var groupText by remember { mutableStateOf("") }
     val pagerState = rememberPagerState(pageCount = { 3 })
     val scope = rememberCoroutineScope()
@@ -90,10 +90,7 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                             Spacer(Modifier.height(20.dp))
                             Text("Де ти?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(20.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(selected = region == "kyiv", onClick = { region = "kyiv" }, label = { Text("Київ") })
-                                FilterChip(selected = region == "dnipro", onClick = { region = "dnipro" }, label = { Text("Дніпро") })
-                            }
+                            RegionDropdown(selected = region, onSelect = { region = it })
                             Spacer(Modifier.height(16.dp))
                             OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Назва локації (дім, офіс)") })
                         }

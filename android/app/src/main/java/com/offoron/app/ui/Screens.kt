@@ -394,7 +394,7 @@ private fun HomeScreen(
 @Composable
 private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
     val groups = (1..60).toList()
-    var region by remember { mutableStateOf("kyiv") }
+    var region by remember { mutableStateOf("kyiv-city") }
     val offCount = state.groupMap.values.count { it == PowerState.OFF }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
         item {
@@ -406,14 +406,10 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = region == "kyiv", onClick = {
-                    region = "kyiv"; viewModel.loadMap("kyiv")
-                }, label = { Text("Київ") })
-                FilterChip(selected = region == "dnipro", onClick = {
-                    region = "dnipro"; viewModel.loadMap("dnipro")
-                }, label = { Text("Дніпро") })
-            }
+            RegionDropdown(selected = region, onSelect = {
+                region = it
+                viewModel.loadMap(it)
+            })
             Spacer(Modifier.height(10.dp))
             LocationMapCard(state.locations, state.groupMap, Modifier.fillMaxWidth())
             Spacer(Modifier.height(10.dp))
@@ -520,6 +516,7 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
     var showDialog by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var groupText by remember { mutableStateOf("") }
+    var newRegion by remember { mutableStateOf("kyiv-city") }
     var lead by remember { mutableStateOf(10) }
 
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -537,7 +534,7 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
                 ListItem(
                     headlineContent = { Text(loc.name) },
                     supportingContent = {
-                        Text("Група ${loc.groupNumber ?: "?"} · ${loc.region}")
+                        Text("Група ${loc.groupNumber ?: "?"} · ${com.offoron.app.data.Regions.name(loc.region)}")
                     },
                     trailingContent = {
                         Row {
@@ -595,12 +592,13 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Назва (дім, офіс)") })
                     OutlinedTextField(value = groupText, onValueChange = { groupText = it.filter(Char::isDigit).take(2) },
                         label = { Text("Номер групи (необовʼязково)") })
+                    RegionDropdown(selected = newRegion, onSelect = { newRegion = it })
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     if (name.isNotBlank()) {
-                        viewModel.addLocation(name.trim(), groupText.toIntOrNull())
+                        viewModel.addLocation(name.trim(), groupText.toIntOrNull(), newRegion)
                         name = ""; groupText = ""
                     }
                     showDialog = false

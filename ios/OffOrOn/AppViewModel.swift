@@ -6,7 +6,7 @@ import WidgetKit
 final class AppViewModel: ObservableObject {
     let store = LocationStore()
     let history = HistoryStore()
-    private let repository = ScheduleRepository(source: YasnoSource())
+    private let repository = ScheduleRepository(source: CompositeSource(primary: DeSvitloSource(), fallback: YasnoSource()))
 
     @Published var locations: [UserLocation] = []
     @Published var selected: UserLocation?
@@ -31,7 +31,7 @@ final class AppViewModel: ObservableObject {
         if selected != nil { Task { await refresh(force: false) } }
     }
 
-    func loadMap(region: String = "kyiv") async {
+    func loadMap(region: String = "kyiv-city") async {
         if case .success(let map) = await repository.groupMap(region: region), !map.isEmpty {
             groupMap = map
         }
@@ -73,7 +73,7 @@ final class AppViewModel: ObservableObject {
         loading = false
     }
 
-    func addLocation(name: String, region: String = "kyiv", groupNumber: Int?) {
+    func addLocation(name: String, region: String = "kyiv-city", groupNumber: Int?) {
         let location = UserLocation(
             id: String(Int(Date().timeIntervalSince1970 * 1000)),
             name: name,

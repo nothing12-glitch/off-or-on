@@ -14,7 +14,7 @@ final class WidgetLoader {
         if let cached = ScheduleCache().load(region), isFresh(cached) {
             return cached
         }
-        if let snapshot = try? await YasnoSource().fetchSchedule(region: region) {
+        if let snapshot = try? await CompositeSource(primary: DeSvitloSource(), fallback: YasnoSource()).fetchSchedule(region: region) {
             return snapshot
         }
         return ScheduleCache().load(region)
@@ -121,7 +121,7 @@ struct OffOrOnWidgetView: View {
             } else {
                 Text("Вимкнень не найближчим часом")
                     .font(.subheadline)
-                Text("За графіком YASNO · \(entry.region == "dnipro" ? "Дніпро" : "Київ")")
+                Text("За графіком «Де Світло» · \(Regions.name(entry.region))")
                     .font(.caption2).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)

@@ -4,7 +4,7 @@ struct OnboardingView: View {
     @EnvironmentObject var vm: AppViewModel
     @State private var page = 0
     @State private var name = "Дім"
-    @State private var region = "kyiv"
+    @State private var region = "kyiv-city"
     @State private var groupText = ""
 
     var body: some View {
@@ -66,10 +66,11 @@ struct OnboardingView: View {
                 .font(.title.bold())
                 .foregroundStyle(.white)
             Picker("Регіон", selection: $region) {
-                Text("Київ").tag("kyiv")
-                Text("Дніпро").tag("dnipro")
+                ForEach(Regions.all, id: \.slug) { r in
+                    Text(r.name).tag(r.slug)
+                }
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.menu)
             .padding(.horizontal)
             TextField("Назва локації (дім, офіс)", text: $name)
                 .textFieldStyle(.roundedBorder)

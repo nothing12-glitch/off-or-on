@@ -6,7 +6,7 @@ struct RegionConfig {
 
     static func forRegion(_ region: String) -> RegionConfig {
         switch region {
-        case "dnipro": return RegionConfig(regionId: 3, dsoId: 301)
+        case "dnipro", "dnipropetrovsk": return RegionConfig(regionId: 3, dsoId: 301)
         default: return RegionConfig(regionId: 25, dsoId: 902) // Київ, ДТЕК КЕМ
         }
     }

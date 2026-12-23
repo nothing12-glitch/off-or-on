@@ -22,6 +22,8 @@ jobs:
 
       - name: Build (unsigned, for AltServer sideload)
         working-directory: ios
+        env:
+          DES_VITLO_KEY: ${{ secrets.DES_VITLO_API_KEY }}
         run: |
           set -euo pipefail
           xcodebuild build \

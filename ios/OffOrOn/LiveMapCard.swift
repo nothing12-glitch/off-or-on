@@ -12,8 +12,8 @@ struct LiveMapCard: View {
             ForEach(vm.locations, id: \.id) { loc in
                 if let c = coords[loc.id] {
                     MapCircle(center: c, radius: 1500)
-                        .foregroundStyle(color(for: loc).opacity(0.16))
                         .strokeBorder(color(for: loc), lineWidth: 1.5)
+                        .foregroundStyle(color(for: loc).opacity(0.16))
                     Annotation(loc.name, coordinate: c) {
                         VStack(spacing: 2) {
                             Image(systemName: "bolt.fill")
@@ -65,6 +65,8 @@ struct LiveMapCard: View {
             if let place = try? await geocoder.geocodeAddressString(loc.name).first,
                let c = place.location?.coordinate {
                 coords[loc.id] = c
+            } else if let center = Regions.center(loc.region) {
+                coords[loc.id] = CLLocationCoordinate2D(latitude: center.lat, longitude: center.lng)
             }
             try? await Task.sleep(nanoseconds: 500_000_000)
         }

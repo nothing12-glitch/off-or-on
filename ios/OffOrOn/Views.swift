@@ -70,7 +70,7 @@ let nightGradient = LinearGradient(
 
 struct GroupMapView: View {
     @EnvironmentObject var vm: AppViewModel
-    @State private var region = "kyiv"
+    @State private var region = "kyiv-city"
 
     private let columns = [GridItem(.adaptive(minimum: 56, maximum: 84), spacing: 8)]
 
@@ -79,10 +79,11 @@ struct GroupMapView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Picker("Регіон", selection: $region) {
-                        Text("Київ").tag("kyiv")
-                        Text("Дніпро").tag("dnipro")
+                        ForEach(Regions.all, id: \.slug) { r in
+                            Text(r.name).tag(r.slug)
+                        }
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.menu)
                     .onChange(of: region) { _, new in
                         Task { await vm.loadMap(region: new) }
                     }
@@ -107,7 +108,7 @@ struct GroupMapView: View {
                         Label("Вимкнено", systemImage: "circle.fill").foregroundStyle(.red)
                     }
                     .font(.caption)
-                    Text("Джерело: YASNO / ДТЕК КЕМ (імовірні відключення)")
+                    Text("Джерело: «Де Світло» / YASNO")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -386,7 +387,7 @@ struct LocationsView: View {
                                 VStack(alignment: .leading) {
                                     Text(loc.name)
                                         .foregroundStyle(.primary)
-                                    Text("Група \(loc.groupNumber.map(String.init) ?? "?") · \(loc.region)")
+                                    Text("Група \(loc.groupNumber.map(String.init) ?? "?") · \(Regions.name(loc.region))")
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()

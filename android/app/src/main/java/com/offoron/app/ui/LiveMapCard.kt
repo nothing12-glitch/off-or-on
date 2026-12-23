@@ -51,6 +51,8 @@ fun LocationMapCard(
                     runCatching { geocoder.getFromLocationName(query, 1) }.getOrNull()
                 }
                 found?.firstOrNull()?.let { coords[loc.id] = GeoPoint(it.latitude, it.longitude) }
+                    ?: com.offoron.app.data.Regions.center(loc.region)
+                        ?.let { (lat, lng) -> coords[loc.id] = GeoPoint(lat, lng) }
                 delay(800)
             }
         }
