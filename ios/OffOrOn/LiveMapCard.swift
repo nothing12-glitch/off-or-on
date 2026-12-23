@@ -2,6 +2,12 @@ import SwiftUI
 import MapKit
 import CoreLocation
 
+private struct MapPin: Identifiable {
+    let id: String
+    let loc: UserLocation
+    let coord: CLLocationCoordinate2D
+}
+
 struct LiveMapCard: View {
     @EnvironmentObject var vm: AppViewModel
     @State private var coords: [String: CLLocationCoordinate2D] = [:]
@@ -9,24 +15,22 @@ struct LiveMapCard: View {
 
     var body: some View {
         Map(position: $camera) {
-            ForEach(vm.locations, id: \.id) { loc in
-                if let c = coords[loc.id] {
-                    MapCircle(center: c, radius: 1500)
-                        .strokeBorder(color(for: loc), lineWidth: 1.5)
-                        .foregroundStyle(color(for: loc).opacity(0.16))
-                    Annotation(loc.name, coordinate: c) {
-                        VStack(spacing: 2) {
-                            Image(systemName: "bolt.fill")
-                                .font(.caption.bold())
-                                .foregroundStyle(.white)
-                                .frame(width: 34, height: 34)
-                                .background(color(for: loc), in: Circle())
-                                .shadow(color: color(for: loc).opacity(0.8), radius: 6)
-                            Text(loc.name)
-                                .font(.caption2.bold())
-                                .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(.ultraThinMaterial, in: Capsule())
-                        }
+            ForEach(pins) { pin in
+                MapCircle(center: pin.coord, radius: 1500)
+                    .strokeBorder(color(for: pin.loc), lineWidth: 1.5)
+                    .foregroundStyle(color(for: pin.loc).opacity(0.16))
+                Annotation(pin.loc.name, coordinate: pin.coord) {
+                    VStack(spacing: 2) {
+                        Image(systemName: "bolt.fill")
+                            .font(.caption.bold())
+                            .foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                            .background(color(for: pin.loc), in: Circle())
+                            .shadow(color: color(for: pin.loc).opacity(0.8), radius: 6)
+                        Text(pin.loc.name)
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(.ultraThinMaterial, in: Capsule())
                     }
                 }
             }
@@ -48,6 +52,12 @@ struct LiveMapCard: View {
             }
         }
         .task(id: vm.locations.count) { await geocode() }
+    }
+
+    private var pins: [MapPin] {
+        vm.locations.compactMap { loc in
+            coords[loc.id].map { MapPin(id: loc.id, loc: loc, coord: $0) }
+        }
     }
 
     private func color(for loc: UserLocation) -> Color {
