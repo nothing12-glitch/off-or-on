@@ -53,8 +53,7 @@ final class ScheduleRepository {
 
 final class ScheduleCache {
     private var dir: URL {
-        let base = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let url = base.appendingPathComponent("schedules", isDirectory: true)
+        let url = SharedContainer.dir.appendingPathComponent("schedules", isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }

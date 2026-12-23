@@ -1,0 +1,77 @@
+package com.offoron.app.data
+
+import android.content.Context
+import com.offoron.app.data.model.DaySchedule
+import com.offoron.app.data.model.ScheduleSnapshot
+import java.io.File
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class HistoryEntry(
+    val dateIso: String,
+    val groupNumber: Int,
+    val totalMinutes: Int,
+    val slotCount: Int,
+)
+
+@Serializable
+data class DayStats(
+    val dateIso: String,
+    val totalMinutes: Int,
+    val slotCount: Int,
+)
+
+class HistoryStore(context: Context) {
+
+    private val file = File(context.filesDir, "history.jsonl")
+    private val json = Json { ignoreUnknownKeys = true }
+    private val listSerializer = ListSerializer(HistoryEntry.serializer())
+
+    fun record(snapshot: ScheduleSnapshot) {
+        val entries = snapshot.days.map { day ->
+            HistoryEntry(
+                dateIso = day.dateIso,
+                groupNumber = day.groupNumber,
+                totalMinutes = day.slots.sumOf { slot -> minutesOf(slot.endIso) - minutesOf(slot.startIso) },
+                slotCount = day.slots.size,
+            )
+        }
+        val existing = readAll().toMutableList()
+        entries.forEach { e ->
+            val idx = existing.indexOfFirst { it.dateIso == e.dateIso && it.groupNumber == e.groupNumber }
+            if (idx >= 0) existing[idx] = e else existing.add(e)
+        }
+        val cutoff = java.time.LocalDate.now().minusDays(35).toString()
+        existing.removeAll { it.dateIso < cutoff }
+        file.writeText(existing.joinToString("\n") { json.encodeToString(HistoryEntry.serializer(), it) })
+    }
+
+    fun statsForGroup(group: Int, days: Int = 30): List<DayStats> {
+        val cutoff = java.time.LocalDate.now().minusDays(days.toLong()).toString()
+        return readAll()
+            .filter { it.groupNumber == group && it.dateIso >= cutoff }
+            .groupBy { it.dateIso }
+            .map { (date, list) -> DayStats(date, list.sumOf { it.totalMinutes }, list.sumOf { it.slotCount }) }
+            .sortedBy { it.dateIso }
+    }
+
+    fun summary(group: Int, days: Int = 30): Pair<Int, Int> {
+        val stats = statsForGroup(group, days)
+        return stats.sumOf { it.totalMinutes } to stats.sumOf { it.slotCount }
+    }
+
+    private fun readAll(): List<HistoryEntry> =
+        if (!file.exists()) emptyList()
+        else file.readLines().filter { it.isNotBlank() }.mapNotNull { line ->
+            runCatching { json.decodeFromString(HistoryEntry.serializer(), line) }.getOrNull()
+        }
+
+    private fun minutesOf(hhmm: String): Int {
+        if (hhmm.length < 5) return 0
+        val h = hhmm.substring(0, 2).toIntOrNull() ?: 0
+        val m = hhmm.substring(3, 5).toIntOrNull() ?: 0
+        return h * 60 + m
+    }
+}

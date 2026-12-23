@@ -26,5 +26,16 @@
             android:name=".notif.OutageAlarmReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".widget.StatusWidgetReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/offoron_widget_info" />
+        </receiver>
+
     </application>
 </manifest>

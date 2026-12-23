@@ -5,6 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.offoron.app.OffOrOnApp
 import com.offoron.app.notif.OutageNotifier
+import com.offoron.app.widget.StatusWidgetReceiver
 import kotlinx.coroutines.flow.first
 
 class RefreshWorker(context: Context, params: WorkerParameters) :
@@ -18,7 +19,9 @@ class RefreshWorker(context: Context, params: WorkerParameters) :
             .firstOrNull { it.id == selectedId } ?: location
         val result = app.repository.schedule(target.region, forceRefresh = true)
         val snapshot = result.getOrNull() ?: return Result.retry()
+        app.historyStore.record(snapshot)
         OutageNotifier.rescheduleFor(applicationContext, target, snapshot.days, app.leadMinutes())
+        StatusWidgetReceiver.refreshWidgets(applicationContext)
         return Result.success()
     }
 

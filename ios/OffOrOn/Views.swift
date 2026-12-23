@@ -20,6 +20,8 @@ struct RootView: View {
                 .tabItem { Label("Графік", systemImage: "calendar") }
             GroupMapView()
                 .tabItem { Label("Мапа", systemImage: "map.fill") }
+            StatisticsView()
+                .tabItem { Label("Стат.", systemImage: "chart.bar.fill") }
             LocationsView()
                 .tabItem { Label("Локації", systemImage: "location.fill") }
         }

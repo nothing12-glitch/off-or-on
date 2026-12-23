@@ -8,6 +8,7 @@ import com.offoron.app.data.model.LiveStatus
 import com.offoron.app.data.model.ScheduleSnapshot
 import com.offoron.app.data.model.UserLocation
 import com.offoron.app.notif.OutageNotifier
+import com.offoron.app.widget.StatusWidgetReceiver
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -70,6 +71,7 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
             val statusResult = app.repository.status(selected)
             val mapResult = app.repository.groupMap(selected.region)
             val snapshot = scheduleResult.getOrNull()
+            snapshot?.let { app.historyStore.record(it) }
             _state.value = _state.value.copy(
                 snapshot = snapshot ?: _state.value.snapshot,
                 status = statusResult.getOrNull() ?: _state.value.status,
@@ -82,6 +84,7 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
             snapshot?.let {
                 OutageNotifier.rescheduleFor(app, selected, it.days, app.leadMinutes())
             }
+            StatusWidgetReceiver.refreshWidgets(app)
         }
     }
 
@@ -115,6 +118,16 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
             app.locationStore.select(id)
             refresh(force = true)
         }
+    }
+
+    fun statsForSelected(days: Int): List<com.offoron.app.data.DayStats> {
+        val group = _state.value.selected?.groupNumber ?: return emptyList()
+        return app.historyStore.statsForGroup(group, days)
+    }
+
+    fun summaryForSelected(days: Int): Pair<Int, Int> {
+        val group = _state.value.selected?.groupNumber ?: return 0 to 0
+        return app.historyStore.summary(group, days)
     }
 
     fun nextOutageHint(): String? {

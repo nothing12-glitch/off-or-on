@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
@@ -97,6 +99,11 @@ fun OffOrOnAppRoot(viewModel: MainViewModel) {
             )
             NavigationBarItem(
                 selected = tab == 3, onClick = { tab = 3 },
+                icon = { Icon(Icons.Outlined.Insights, contentDescription = null) },
+                label = { Text("Стат.") },
+            )
+            NavigationBarItem(
+                selected = tab == 4, onClick = { tab = 4 },
                 icon = { Icon(Icons.Outlined.LocationOn, contentDescription = null) },
                 label = { Text("Локації") },
             )
@@ -119,7 +126,79 @@ fun OffOrOnAppRoot(viewModel: MainViewModel) {
                     0 -> HomeScreen(state, viewModel, snackbar)
                     1 -> ScheduleScreen(state)
                     2 -> GroupMapScreen(state, viewModel)
+                    3 -> StatsScreen(viewModel)
                     else -> LocationsScreen(state, viewModel)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatsScreen(viewModel: MainViewModel) {
+    var range by remember { mutableIntStateOf(14) }
+    val stats = viewModel.statsForSelected(range)
+    val (totalMin, totalSlots) = viewModel.summaryForSelected(range)
+    val hasGroup = viewModel.state.collectAsState().value.selected?.groupNumber != null
+
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(7, 14, 30).forEach { r ->
+                FilterChip(selected = range == r, onClick = { range = r }, label = { Text("$r дн") })
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        if (!hasGroup) {
+            Text("Вибери локацію з номером групи, щоб побачити статистику.")
+            return@Column
+        }
+        if (stats.isEmpty()) {
+            Text("Історії ще немає — вона накопичується автоматично після оновлень графіка.")
+            return@Column
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Card(Modifier.weight(1f)) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("${totalMin / 60}г ${totalMin % 60}хв", style = MaterialTheme.typography.titleLarge, color = Color(0xFFE53935))
+                    Text("загалом вимкнено", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Card(Modifier.weight(1f)) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("$totalSlots", style = MaterialTheme.typography.titleLarge, color = Color(0xFFEF6C00))
+                    Text("відключень", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        Text("Хвилин вимкнено на день", style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(8.dp))
+        val maxMin = stats.maxOf { it.totalMinutes }.coerceAtLeast(60)
+        Canvas(Modifier.fillMaxWidth().height(180.dp)) {
+            val barW = size.width / stats.size
+            stats.forEachIndexed { i, day ->
+                val h = (day.totalMinutes.toFloat() / maxMin) * size.height
+                drawRoundRect(
+                    color = if (day.totalMinutes > 0) Color(0xFFE53935) else Color(0xFF43A047).copy(alpha = 0.35f),
+                    topLeft = androidx.compose.ui.geometry.Offset(i * barW + barW * 0.15f, size.height - h),
+                    size = androidx.compose.ui.geometry.Size(barW * 0.7f, h),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f, 4f),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(stats.first().dateIso.takeLast(5), style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+            Text(stats.last().dateIso.takeLast(5), style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+        }
+        Spacer(Modifier.height(16.dp))
+        LazyColumn(Modifier.weight(1f)) {
+            items(stats.reversed()) { day ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                    Text(day.dateIso, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text("${day.slotCount} сл.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text("${day.totalMinutes} хв", style = MaterialTheme.typography.bodyMedium,
+                        color = if (day.totalMinutes > 0) Color(0xFFE53935) else Color(0xFF43A047))
                 }
             }
         }

@@ -1,9 +1,11 @@
 import Foundation
 import Combine
+import WidgetKit
 
 @MainActor
 final class AppViewModel: ObservableObject {
     let store = LocationStore()
+    let history = HistoryStore()
     private let repository = ScheduleRepository(source: YasnoSource())
 
     @Published var locations: [UserLocation] = []
@@ -41,6 +43,9 @@ final class AppViewModel: ObservableObject {
         }
         if case .success(let snapshot) = scheduleResult {
             self.snapshot = snapshot
+            history.record(snapshot)
+            UserDefaults(suiteName: SharedContainer.groupID)?.set(selected.region, forKey: "widget_region")
+            WidgetCenter.shared.reloadAllTimelines()
             OutageNotifier.rescheduleFor(location: selected, days: snapshot.days, leadMinutes: leadMinutes)
         }
         if case .success(let status) = statusResult {
@@ -84,6 +89,16 @@ final class AppViewModel: ObservableObject {
         }
     }
 
+    func statsForSelected(days: Int) -> [DayStats] {
+        guard let group = selected?.groupNumber else { return [] }
+        return history.statsForGroup(group, days: days)
+    }
+
+    func summaryForSelected(days: Int) -> (minutes: Int, slots: Int) {
+        guard let group = selected?.groupNumber else { return (0, 0) }
+        return history.summary(group, days: days)
+    }
+
     func todaySlots() -> [OutageSlot] {
         let today = Date().formatted(.iso8601.year().month().day())
         guard let selected, let group = selected.groupNumber else { return [] }
@@ -122,13 +137,4 @@ final class AppViewModel: ObservableObject {
         }
         return nil
     }
-}
-
-extension ISO8601DateFormatter {
-    static let yyyyMMdd: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withFullDate]
-        f.timeZone = TimeZone(identifier: "Europe/Kyiv")
-        return f
-    }()
 }

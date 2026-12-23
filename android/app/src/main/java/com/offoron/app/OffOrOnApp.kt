@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.offoron.app.data.HistoryStore
 import com.offoron.app.data.LocationStore
 import com.offoron.app.data.ScheduleCache
 import com.offoron.app.data.ScheduleRepository
@@ -18,10 +19,13 @@ class OffOrOnApp : Application() {
         private set
     lateinit var repository: ScheduleRepository
         private set
+    lateinit var historyStore: HistoryStore
+        private set
 
     override fun onCreate() {
         super.onCreate()
         locationStore = LocationStore(this)
+        historyStore = HistoryStore(this)
         repository = ScheduleRepository(YasnoSource(), ScheduleCache(this))
 
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
