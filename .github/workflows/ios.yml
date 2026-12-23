@@ -33,16 +33,20 @@ jobs:
             -destination "generic/platform=iOS" \
             -derivedDataPath dd \
             CODE_SIGNING_ALLOWED=NO \
-            INFOPLIST_KEY_DE_SVITLO_KEY="$DES_VITLO_KEY" \
             | tee build.log
 
       - name: Package unsigned .ipa
         working-directory: ios
+        env:
+          DES_VITLO_KEY: ${{ secrets.DES_VITLO_API_KEY }}
         run: |
           set -euo pipefail
           APP=$(find dd -type d -name "OffOrOn.app" -path "*Release-iphoneos*" | head -1)
           test -n "$APP"
           mkdir -p Payload && cp -R "$APP" Payload/OffOrOn.app
+          /usr/libexec/PlistBuddy -c "Delete :DE_SVITLO_KEY" "Payload/OffOrOn.app/Info.plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :DE_SVITLO_KEY string $DES_VITLO_KEY" "Payload/OffOrOn.app/Info.plist"
+          test -n "$(/usr/libexec/PlistBuddy -c "Print :DE_SVITLO_KEY" "Payload/OffOrOn.app/Info.plist")"
           zip -qr OffOrOn-unsigned.ipa Payload
           rm -rf Payload
 
