@@ -33,6 +33,7 @@ jobs:
             -destination "generic/platform=iOS" \
             -derivedDataPath dd \
             CODE_SIGNING_ALLOWED=NO \
+            INFOPLIST_KEY_DE_SVITLO_KEY="$DES_VITLO_KEY" \
             | tee build.log
 
       - name: Package unsigned .ipa
