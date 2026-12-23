@@ -44,6 +44,10 @@ struct OffOrOnWidgetProvider: TimelineProvider {
         }
     }
 
+    func previewTimeline(in context: Context, completion: @escaping (Timeline<WidgetSnapshotEntry>) -> Void) {
+        timeline(in: context, completion: completion)
+    }
+
     private func deliver(_ completion: @escaping (WidgetSnapshotEntry) -> Void) async {
         let region = UserDefaults(suiteName: SharedContainer.groupID)?.string(forKey: "widget_region") ?? "kyiv"
         let snapshot = await WidgetLoader.load(region: region)
