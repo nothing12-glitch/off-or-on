@@ -9,7 +9,7 @@ struct LiveMapCard: View {
 
     var body: some View {
         Map(position: $camera) {
-            ForEach(vm.locations) { loc in
+            ForEach(vm.locations, id: \.id) { loc in
                 if let c = coords[loc.id] {
                     MapCircle(center: c, radius: 1500)
                         .foregroundStyle(color(for: loc).opacity(0.16))
