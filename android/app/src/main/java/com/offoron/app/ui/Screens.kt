@@ -2,6 +2,10 @@ package com.offoron.app.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,6 +35,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -49,6 +54,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -87,12 +93,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.offoron.app.data.model.OutageSlot
 import com.offoron.app.data.model.PowerState
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -125,6 +137,162 @@ private fun GlassCard(
             color = Color.Transparent,
         ) {
             Column(content = content)
+        }
+    }
+}
+
+private fun kyivNowMinutes(): Int {
+    val t = java.time.ZonedDateTime.now(java.time.ZoneId.of("Europe/Kyiv"))
+    return t.hour * 60 + t.minute
+}
+
+@Composable
+private fun nowMinutes(): Int {
+    var minutes by remember { mutableIntStateOf(kyivNowMinutes()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            minutes = kyivNowMinutes()
+            delay(30_000)
+        }
+    }
+    return minutes
+}
+
+/** start/end minutes of day; end is pushed past midnight when the window wraps. */
+private fun parseSlot(slot: OutageSlot): Pair<Int, Int>? {
+    fun mins(iso: String): Int? {
+        val hm = iso.takeLast(5)
+        if (hm.length != 5 || hm[2] != ':') return null
+        val h = hm.substring(0, 2).toIntOrNull() ?: return null
+        val m = hm.substring(3).toIntOrNull() ?: return null
+        return h * 60 + m
+    }
+    val s = mins(slot.startIso) ?: return null
+    var e = mins(slot.endIso) ?: return null
+    if (e <= s) e += 24 * 60
+    return s to e
+}
+
+@Composable
+private fun DayTimeline(
+    slots: List<Pair<Int, Int>>,
+    nowMin: Int?,
+    modifier: Modifier = Modifier,
+) {
+    val track = MaterialTheme.colorScheme.surfaceContainerHigh
+    val seg = warnAmber()
+    val marker = MaterialTheme.colorScheme.onSurface
+    Canvas(modifier.fillMaxWidth().height(30.dp)) {
+        val barH = 10.dp.toPx()
+        val y = (size.height - barH) / 2
+        val r = barH / 2
+        drawRoundRect(color = track, size = Size(size.width, barH), cornerRadius = CornerRadius(r))
+        slots.forEach { (s, e) ->
+            val x0 = size.width * (s.coerceIn(0, 1440) / 1440f)
+            val x1 = size.width * (e.coerceIn(0, 1440) / 1440f)
+            if (x1 - x0 > barH * 0.4f) {
+                drawRoundRect(
+                    color = seg,
+                    topLeft = Offset(x0, y),
+                    size = Size((x1 - x0).coerceAtLeast(barH), barH),
+                    cornerRadius = CornerRadius(r),
+                )
+            }
+        }
+        nowMin?.let { n ->
+            if (n in 0..1440) {
+                val x = size.width * (n / 1440f)
+                drawCircle(marker, radius = 4.5.dp.toPx(), center = Offset(x, y))
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeHero(
+    power: PowerState,
+    description: String?,
+    hint: String?,
+) {
+    val (label, color) = when (power) {
+        PowerState.OFF -> "ВИМКНЕНО" to offRed()
+        PowerState.ON -> "УВІМКНЕНО" to onGreen()
+        PowerState.UNKNOWN -> "НЕМАЄ ДАНИХ" to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val fill = cardColor()
+    val pulse = rememberInfiniteTransition(label = "pulse")
+    val beat by pulse.animateFloat(
+        0.35f, 1f,
+        infiniteRepeatable(tween(800), RepeatMode.Reverse),
+        label = "beat",
+    )
+    Box(
+        Modifier.fillMaxWidth()
+            .animateContentSize()
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
+            .background(Brush.linearGradient(listOf(lerp(fill, color, 0.18f), fill))),
+    ) {
+        Canvas(Modifier.align(Alignment.TopEnd).size(170.dp)) {
+            drawCircle(color.copy(alpha = 0.09f), radius = size.width / 2)
+            drawCircle(
+                color.copy(alpha = 0.06f),
+                radius = size.width / 3,
+                center = Offset(size.width * 0.72f, size.height * 0.28f),
+            )
+        }
+        Column(Modifier.padding(24.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(10.dp)
+                        .background(
+                            color.copy(alpha = if (power == PowerState.OFF) beat else 1f),
+                            CircleShape,
+                        ),
+                )
+                Spacer(Modifier.size(8.dp))
+                Text("просто зараз", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(12.dp))
+            AnimatedContent(
+                targetState = power,
+                transitionSpec = {
+                    val spec = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntOffset>(
+                        dampingRatio = 0.7f, stiffness = 300f,
+                    )
+                    (slideInVertically(spec) { it / 6 } + fadeIn(tween(400)))
+                        .togetherWith(slideOutVertically(spec) { -it / 6 } + fadeOut(tween(150)))
+                },
+                label = "status",
+            ) { target ->
+                val (l, c) = when (target) {
+                    PowerState.OFF -> "ВИМКНЕНО" to offRed()
+                    PowerState.ON -> "УВІМКНЕНО" to onGreen()
+                    PowerState.UNKNOWN -> "НЕМАЄ ДАНИХ" to MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Text(l, style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.ExtraBold, color = c)
+            }
+            description?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            hint?.let {
+                Spacer(Modifier.height(18.dp))
+                Box(
+                    Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                        .background(lerp(fill, color, 0.10f))
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Bolt, contentDescription = null,
+                            tint = color, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(10.dp))
+                        Text(it, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
         }
     }
 }
@@ -247,15 +415,17 @@ private fun StatsScreen(viewModel: MainViewModel) {
             return@Column
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlassCard(Modifier.weight(1f)) {
-                Column(Modifier.padding(14.dp)) {
-                    Text("${totalMin / 60}г ${totalMin % 60}хв", style = MaterialTheme.typography.titleLarge, color = offRed())
+            GlassCard(Modifier.weight(1f), tint = offRed(), corner = 24.dp) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("${totalMin / 60}г ${totalMin % 60}хв", style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold, color = offRed())
                     Text("загалом вимкнено", style = MaterialTheme.typography.bodySmall)
                 }
             }
-            GlassCard(Modifier.weight(1f)) {
-                Column(Modifier.padding(14.dp)) {
-                    Text("$totalSlots", style = MaterialTheme.typography.titleLarge, color = warnAmber())
+            GlassCard(Modifier.weight(1f), tint = warnAmber(), corner = 24.dp) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("$totalSlots", style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold, color = warnAmber())
                     Text("відключень", style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -271,11 +441,18 @@ private fun StatsScreen(viewModel: MainViewModel) {
             val startX = (size.width - barW * stats.size) / 2
             stats.forEachIndexed { i, day ->
                 val h = (day.totalMinutes.toFloat() / maxMin) * size.height
+                val red = day.totalMinutes > 0
                 drawRoundRect(
-                    color = if (day.totalMinutes > 0) barRed else barGreenFaint,
-                    topLeft = androidx.compose.ui.geometry.Offset(startX + i * barW + barW * 0.15f, size.height - h),
-                    size = androidx.compose.ui.geometry.Size(barW * 0.7f, h),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f, 4f),
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            if (red) barRed else barGreenFaint,
+                            if (red) barRed.copy(alpha = 0.45f) else barGreenFaint.copy(alpha = 0.5f),
+                        ),
+                        startY = size.height - h,
+                    ),
+                    topLeft = Offset(startX + i * barW + barW * 0.15f, size.height - h),
+                    size = Size(barW * 0.7f, h),
+                    cornerRadius = CornerRadius(8f, 8f),
                 )
             }
         }
@@ -306,6 +483,7 @@ private fun HomeScreen(
     snackbar: SnackbarHostState,
 ) {
     val selected = state.selected
+    val now = nowMinutes()
     LazyColumn(
         modifier = Modifier.fillMaxSize().statusBarsPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -314,7 +492,8 @@ private fun HomeScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     selected?.name ?: "Додайте локацію",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.weight(1f),
                 )
                 androidx.compose.material3.FilledIconButton(onClick = { viewModel.refresh(force = true) }) {
@@ -324,74 +503,31 @@ private fun HomeScreen(
             }
         }
         item {
-            val power = state.status?.state ?: PowerState.UNKNOWN
-            val stateColor = when (power) {
-                PowerState.OFF -> offRed()
-                PowerState.ON -> onGreen()
-                PowerState.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            GlassCard(
-                Modifier.fillMaxWidth().animateContentSize(),
-                tint = stateColor,
-                corner = 28.dp,
-            ) {
-                AnimatedContent(
-                    targetState = power,
-                    transitionSpec = {
-                        val spec = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntOffset>(
-                            dampingRatio = 0.7f, stiffness = 300f,
-                        )
-                        (slideInVertically(spec) { it / 6 } + fadeIn(tween(400)))
-                            .togetherWith(slideOutVertically(spec) { -it / 6 } + fadeOut(tween(150)))
-                    },
-                    label = "status",
-                ) { target ->
-                    val (label, color) = when (target) {
-                        PowerState.OFF -> "ВИМКНЕНО" to offRed()
-                        PowerState.ON -> "УВІМКНЕНО" to onGreen()
-                        PowerState.UNKNOWN -> "НЕМАЄ ДАНИХ" to MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 36.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+            HomeHero(
+                power = state.status?.state ?: PowerState.UNKNOWN,
+                description = state.status?.description,
+                hint = viewModel.nextOutageHint(),
+            )
+        }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Сьогодні", style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                val dayPairs = viewModel.todaySlots().flatMap { it.slots }.mapNotNull { parseSlot(it) }
+                if (dayPairs.isNotEmpty()) {
+                    val total = dayPairs.sumOf { it.second - it.first }
+                    Box(
+                        Modifier.clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.secondaryContainer)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
-                        Icon(
-                            Icons.Filled.Lightbulb,
-                            contentDescription = null,
-                            tint = color,
-                            modifier = Modifier.size(56.dp),
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = color,
-                        )
-                        state.status?.description?.let {
-                            Spacer(Modifier.height(8.dp))
-                            Text(it, style = MaterialTheme.typography.bodyMedium)
-                        }
+                        Text("~${total / 60}г ${total % 60}хв",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer)
                     }
                 }
             }
         }
-        viewModel.nextOutageHint()?.let { hint ->
-            item {
-                GlassCard(
-                    Modifier.fillMaxWidth(),
-                    tint = warnAmber(),
-                ) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Bolt, contentDescription = null, tint = warnAmber())
-                        Spacer(Modifier.size(10.dp))
-                        Text(hint, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-        }
-        item { Text("Сьогодні", style = MaterialTheme.typography.titleMedium) }
-        val today = viewModel.todaySlots().flatMap { it.slots }
         if (selected?.group == null && selected != null) {
             item {
                 Text("Для цієї локації не вказано номер групи — тож точний статус «зараз» недоступний. " +
@@ -401,19 +537,98 @@ private fun HomeScreen(
         }
         if (selected == null) {
             item { Text("Немає збережених локацій — натисни «+» на вкладці «Локації» і вкажи назву, область та номер групи.") }
-        } else if (today.isEmpty()) {
-            item { Text("Сьогодні відключень за графіком немає.") }
         } else {
-            items(today) { slot ->
-                GlassCard(Modifier.fillMaxWidth(), corner = 16.dp) {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        Box(
-                            Modifier.size(10.dp).align(Alignment.CenterVertically)
-                                .background(warnAmber(), CircleShape)
-                        )
-                        Spacer(Modifier.size(12.dp))
-                        Text("${slot.startIso.takeLast(5)} – ${slot.endIso.takeLast(5)}",
-                            style = MaterialTheme.typography.bodyLarge)
+            val today = viewModel.todaySlots().flatMap { it.slots }
+            if (today.isEmpty()) {
+                item {
+                    GlassCard(Modifier.fillMaxWidth(), tint = onGreen(), corner = 24.dp) {
+                        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Check, contentDescription = null, tint = onGreen(),
+                                modifier = Modifier.size(28.dp))
+                            Spacer(Modifier.size(14.dp))
+                            Column {
+                                Text("Сьогодні без вимкнень", fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(2.dp))
+                                Text("За графіком світло не чіпатимуть — стежимо далі.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            } else {
+                item {
+                    GlassCard(Modifier.fillMaxWidth(), corner = 24.dp) {
+                        Column(Modifier.padding(18.dp)) {
+                            Text("Хронологія дня", style = MaterialTheme.typography.titleSmall)
+                            Spacer(Modifier.height(12.dp))
+                            DayTimeline(
+                                today.mapNotNull { parseSlot(it) },
+                                if (selected.group != null) now else null,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                listOf("00:00", "06:00", "12:00", "18:00", "24:00").forEach {
+                                    Text(it, style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+                items(today) { slot ->
+                    val pr = parseSlot(slot)
+                    val phase = when {
+                        pr == null -> 0
+                        pr.second <= now -> 2
+                        pr.first <= now -> 1
+                        else -> 0
+                    }
+                    GlassCard(
+                        Modifier.fillMaxWidth(),
+                        corner = 18.dp,
+                        tint = if (phase == 1) warnAmber() else null,
+                    ) {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.width(4.dp).height(38.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        when (phase) {
+                                            1 -> warnAmber()
+                                            2 -> unknownGray()
+                                            else -> onGreen()
+                                        },
+                                    ),
+                            )
+                            Spacer(Modifier.size(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "${slot.startIso.takeLast(5)} – ${slot.endIso.takeLast(5)}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = if (phase == 2) MaterialTheme.colorScheme.onSurfaceVariant
+                                            else MaterialTheme.colorScheme.onSurface,
+                                )
+                                pr?.let { (s, e) ->
+                                    Text("${(e - s) / 60} год ${(e - s) % 60} хв",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            when (phase) {
+                                1 -> Box(
+                                    Modifier.clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                ) {
+                                    Text("зараз", style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                    }
+                                2 -> Text("минало", style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                 }
             }
@@ -569,6 +784,8 @@ private fun ScheduleScreen(state: HomeUiState) {
     val days = state.snapshot?.days?.sortedBy { it.dateIso } ?: emptyList()
     val groups = days.map { it.group }.distinct().sortedWith(com.offoron.app.data.QueueKey.comparator)
     var group by remember { mutableStateOf<String?>(null) }
+    val now = nowMinutes()
+    val todayIso = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Kyiv")).toString()
 
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp)) {
         Text("Графік відключень", style = MaterialTheme.typography.titleMedium)
@@ -603,19 +820,45 @@ private fun ScheduleScreen(state: HomeUiState) {
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(shown) { day ->
-                    GlassCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp)) {
+                    GlassCard(Modifier.fillMaxWidth(), corner = 22.dp) {
+                        Column(Modifier.padding(14.dp)) {
                             val date = runCatching { LocalDate.parse(day.dateIso) }.getOrNull()
                             val label = date?.let {
                                 "${it.dayOfMonth} ${it.month.getDisplayName(TextStyle.SHORT, localeUk)}" +
                                     " · ${it.dayOfWeek.getDisplayName(TextStyle.SHORT, localeUk)}"
                             } ?: day.dateIso
-                            Text("$label · Черга ${day.group}", fontWeight = FontWeight.SemiBold)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("$label · Черга ${day.group}", fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f))
+                                if (day.dateIso == todayIso) {
+                                    Box(
+                                        Modifier.clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary)
+                                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    ) {
+                                        Text("сьогодні", style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onPrimary)
+                                    }
+                                }
+                            }
                             if (day.slots.isEmpty()) {
+                                Spacer(Modifier.height(6.dp))
                                 Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             } else {
+                                Spacer(Modifier.height(10.dp))
+                                DayTimeline(
+                                    day.slots.mapNotNull { parseSlot(it) },
+                                    if (day.dateIso == todayIso) now else null,
+                                )
+                                Spacer(Modifier.height(8.dp))
                                 day.slots.forEach { slot ->
-                                    Text("${slot.startIso.takeLast(5)} – ${slot.endIso.takeLast(5)}")
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(7.dp).background(warnAmber(), CircleShape))
+                                        Spacer(Modifier.size(10.dp))
+                                        Text("${slot.startIso.takeLast(5)} – ${slot.endIso.takeLast(5)}",
+                                            style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                    Spacer(Modifier.height(4.dp))
                                 }
                             }
                         }

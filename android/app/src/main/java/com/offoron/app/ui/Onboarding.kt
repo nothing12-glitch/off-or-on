@@ -67,7 +67,18 @@ fun OnboardingScreen(viewModel: MainViewModel) {
         viewModel.loadQueues(region)
     }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                listOf(
+                    androidx.compose.ui.graphics.lerp(
+                        MaterialTheme.colorScheme.background, warnAmber(), 0.07f,
+                    ),
+                    MaterialTheme.colorScheme.background,
+                ),
+            ),
+        ),
+    ) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -80,10 +91,20 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                 ) {
                     when (page) {
                         0 -> {
-                            Icon(
-                                Icons.Filled.Lightbulb, contentDescription = null,
-                                tint = warnAmber(), modifier = Modifier.size(84.dp),
-                            )
+                            Box(
+                                Modifier.size(132.dp).clip(CircleShape)
+                                    .background(
+                                        androidx.compose.ui.graphics.lerp(
+                                            cardColor(), warnAmber(), 0.14f,
+                                        ),
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Filled.Lightbulb, contentDescription = null,
+                                    tint = warnAmber(), modifier = Modifier.size(72.dp),
+                                )
+                            }
                             Spacer(Modifier.height(32.dp))
                             Text("Off or On?", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold)
                             Spacer(Modifier.height(10.dp))
@@ -93,7 +114,17 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                             )
                         }
                         1 -> {
-                            Icon(Icons.Filled.LocationOn, null, tint = warnAmber(), modifier = Modifier.size(64.dp))
+                            Box(
+                                Modifier.size(104.dp).clip(CircleShape)
+                                    .background(
+                                        androidx.compose.ui.graphics.lerp(
+                                            cardColor(), warnAmber(), 0.14f,
+                                        ),
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Filled.LocationOn, null, tint = warnAmber(), modifier = Modifier.size(52.dp))
+                            }
                             Spacer(Modifier.height(20.dp))
                             Text("Де ти?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(20.dp))
@@ -105,7 +136,17 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         else -> {
-                            Icon(Icons.Filled.Numbers, null, tint = warnAmber(), modifier = Modifier.size(64.dp))
+                            Box(
+                                Modifier.size(104.dp).clip(CircleShape)
+                                    .background(
+                                        androidx.compose.ui.graphics.lerp(
+                                            cardColor(), warnAmber(), 0.14f,
+                                        ),
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Filled.Numbers, null, tint = warnAmber(), modifier = Modifier.size(52.dp))
+                            }
                             Spacer(Modifier.height(20.dp))
                             Text("Номер групи відключень", style = MaterialTheme.typography.titleLarge,
                                 textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
