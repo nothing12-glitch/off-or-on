@@ -50,7 +50,10 @@ class MainActivity : ComponentActivity() {
                         ),
                     ),
                 ) {
-                    Surface(color = androidx.compose.ui.graphics.Color.Transparent) {
+                    Surface(
+                    color = androidx.compose.ui.graphics.Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onBackground,
+                ) {
                         val viewModel: MainViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
                             factory = ViewModelFactory(app)
                         )

@@ -35,6 +35,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
@@ -252,12 +255,13 @@ private fun StatsScreen(viewModel: MainViewModel) {
         Spacer(Modifier.height(8.dp))
         val maxMin = stats.maxOf { it.totalMinutes }.coerceAtLeast(60)
         Canvas(Modifier.fillMaxWidth().height(180.dp)) {
-            val barW = size.width / stats.size
+            val barW = (size.width / stats.size).coerceAtMost(64.dp.toPx())
+            val startX = (size.width - barW * stats.size) / 2
             stats.forEachIndexed { i, day ->
                 val h = (day.totalMinutes.toFloat() / maxMin) * size.height
                 drawRoundRect(
                     color = if (day.totalMinutes > 0) Color(0xFFE53935) else Color(0xFF43A047).copy(alpha = 0.35f),
-                    topLeft = androidx.compose.ui.geometry.Offset(i * barW + barW * 0.15f, size.height - h),
+                    topLeft = androidx.compose.ui.geometry.Offset(startX + i * barW + barW * 0.15f, size.height - h),
                     size = androidx.compose.ui.geometry.Size(barW * 0.7f, h),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f, 4f),
                 )
@@ -476,7 +480,7 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         userScrollEnabled = false,
                         modifier = Modifier.fillMaxWidth().height(
-                            (((groups.size + cols - 1) / cols) * 62).coerceAtMost(520).dp
+                            (((groups.size + cols - 1) / cols) * 62).dp
                         ),
                     ) {
                         gridItems(groups) { group ->
@@ -555,10 +559,13 @@ private fun ScheduleScreen(state: HomeUiState) {
         )
         Spacer(Modifier.height(12.dp))
         if (groups.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = group == null, onClick = { group = null }, label = { Text("Всі") })
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            ) {
+                FilterChip(selected = group == null, onClick = { group = null }, label = { Text("Всі", maxLines = 1) })
                 groups.forEach { g ->
-                    FilterChip(selected = group == g, onClick = { group = g }, label = { Text("Черга $g") })
+                    FilterChip(selected = group == g, onClick = { group = g }, label = { Text("Черга $g", maxLines = 1) })
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -675,7 +682,7 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
             title = { Text("Нова локація") },
             text = {
                 Column(
-                    Modifier.imePadding().safeDrawingPadding(),
+                    Modifier.imePadding().safeDrawingPadding().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Назва (дім, офіс)") })

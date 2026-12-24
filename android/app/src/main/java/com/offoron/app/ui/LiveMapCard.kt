@@ -39,7 +39,7 @@ fun LocationMapCard(
         Configuration.getInstance().load(
             context, context.getSharedPreferences("osmdroid", android.content.Context.MODE_PRIVATE),
         )
-        Configuration.getInstance().userAgentValue = "OffOrOnApp/0.6.2"
+        Configuration.getInstance().userAgentValue = "OffOrOnApp/0.6.3"
         MapView(context).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
@@ -54,7 +54,8 @@ fun LocationMapCard(
         val geocoder = android.location.Geocoder(context)
         locations.forEach { loc ->
             if (coords[loc.id] == null) {
-                val query = loc.addressQuery ?: loc.name
+                val query = loc.addressQuery
+                    ?: "${loc.name}, ${com.offoron.app.data.Regions.name(loc.region)}, Україна"
                 val found = withContext(Dispatchers.IO) {
                     runCatching { geocoder.getFromLocationName(query, 1) }.getOrNull()
                 }
