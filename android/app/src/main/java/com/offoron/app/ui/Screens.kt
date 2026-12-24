@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
@@ -137,6 +138,59 @@ private fun GlassCard(
             color = Color.Transparent,
         ) {
             Column(content = content)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun QueuePicker(
+    queues: List<String>,
+    selected: String?,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var query by remember(queues) { mutableStateOf("") }
+    var showAll by remember(queues) { mutableStateOf(false) }
+    val many = queues.size > 12
+    val shown = remember(queues, query, showAll) {
+        val base = if (query.isBlank()) queues
+            else queues.filter { it.contains(query.trim()) }
+        if (many && query.isBlank() && !showAll) base.take(24) else base
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (many) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { raw -> query = raw.filter { it.isDigit() || it == '.' }.take(5) },
+                label = { Text("Пошук черги, напр. 34") },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (shown.isEmpty() && query.isNotBlank()) {
+            Text("Нічого не знайдено — впиши номер вручну нижче.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                shown.forEach { q ->
+                    FilterChip(
+                        selected = selected == q,
+                        onClick = { onSelect(q) },
+                        label = { Text(q) },
+                    )
+                }
+            }
+        }
+        if (many && query.isBlank() && !showAll && queues.size > shown.size) {
+            TextButton(onClick = { showAll = true }) {
+                Text("Показати всі ${queues.size} черг")
+            }
         }
     }
 }
@@ -959,15 +1013,11 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
                     RegionDropdown(selected = newRegion, onSelect = { newRegion = it })
                     if (state.regionQueues.isNotEmpty()) {
                         Text("Обери чергу з графіка:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            state.regionQueues.forEach { q ->
-                                FilterChip(
-                                    selected = com.offoron.app.data.QueueKey.normalize(groupText) == q,
-                                    onClick = { groupText = q },
-                                    label = { Text(q) },
-                                )
-                            }
-                        }
+                        QueuePicker(
+                            queues = state.regionQueues,
+                            selected = com.offoron.app.data.QueueKey.normalize(groupText),
+                            onSelect = { groupText = it },
+                        )
                     }
                     OutlinedTextField(value = groupText,
                         onValueChange = { raw ->

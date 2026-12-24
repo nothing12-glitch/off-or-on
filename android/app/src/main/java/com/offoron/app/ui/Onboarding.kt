@@ -160,18 +160,12 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                             )
                             Spacer(Modifier.height(16.dp))
                             if (ui.regionQueues.isNotEmpty()) {
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.fillMaxWidth(0.85f),
-                                ) {
-                                    ui.regionQueues.forEach { q ->
-                                        FilterChip(
-                                            selected = groupText == q,
-                                            onClick = { groupText = q },
-                                            label = { Text(q) },
-                                        )
-                                    }
-                                }
+                                QueuePicker(
+                                    queues = ui.regionQueues,
+                                    selected = com.offoron.app.data.QueueKey.normalize(groupText),
+                                    onSelect = { groupText = it },
+                                    modifier = Modifier.fillMaxWidth(0.92f),
+                                )
                                 Spacer(Modifier.height(12.dp))
                             }
                             OutlinedTextField(
