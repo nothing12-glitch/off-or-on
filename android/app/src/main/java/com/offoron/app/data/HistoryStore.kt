@@ -11,6 +11,7 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class HistoryEntry(
     val dateIso: String,
+    val region: String = "",
     val group: String,
     val totalMinutes: Int,
     val slotCount: Int,
@@ -40,6 +41,7 @@ class HistoryStore(context: Context) {
             .map { day ->
             HistoryEntry(
                 dateIso = day.dateIso,
+                region = snapshot.region,
                 group = day.group,
                 totalMinutes = day.slots.sumOf { slot ->
                     val diff = minutesOf(slot.endIso) - minutesOf(slot.startIso)
@@ -50,7 +52,9 @@ class HistoryStore(context: Context) {
         }
         val existing = readAll().toMutableList()
         entries.forEach { e ->
-            val idx = existing.indexOfFirst { it.dateIso == e.dateIso && it.group == e.group }
+            val idx = existing.indexOfFirst {
+                it.dateIso == e.dateIso && it.group == e.group && it.region == e.region
+            }
             if (idx >= 0) existing[idx] = e else existing.add(e)
         }
         val cutoff = kyivDate(-35)
@@ -59,18 +63,18 @@ class HistoryStore(context: Context) {
         cache = existing
     }
 
-    fun statsForGroup(group: String, days: Int = 30): List<DayStats> {
+    fun statsForGroup(region: String, group: String, days: Int = 30): List<DayStats> {
         val cutoff = kyivDate(-days.toLong())
         val today = kyivDate()
         return readAll()
-            .filter { it.group == group && it.dateIso >= cutoff && it.dateIso <= today }
+            .filter { it.region == region && it.group == group && it.dateIso >= cutoff && it.dateIso <= today }
             .groupBy { it.dateIso }
             .map { (date, list) -> DayStats(date, list.sumOf { it.totalMinutes }, list.sumOf { it.slotCount }) }
             .sortedBy { it.dateIso }
     }
 
-    fun summary(group: String, days: Int = 30): Pair<Int, Int> {
-        val stats = statsForGroup(group, days)
+    fun summary(region: String, group: String, days: Int = 30): Pair<Int, Int> {
+        val stats = statsForGroup(region, group, days)
         return stats.sumOf { it.totalMinutes } to stats.sumOf { it.slotCount }
     }
 

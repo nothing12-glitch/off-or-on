@@ -228,13 +228,15 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
     }
 
     fun statsForSelected(days: Int): List<com.offoron.app.data.DayStats> {
-        val group = _state.value.selected?.group ?: return emptyList()
-        return app.historyStore.statsForGroup(group, days)
+        val sel = _state.value.selected ?: return emptyList()
+        val group = sel.group ?: return emptyList()
+        return app.historyStore.statsForGroup(sel.region, group, days)
     }
 
     fun summaryForSelected(days: Int): Pair<Int, Int> {
-        val group = _state.value.selected?.group ?: return 0 to 0
-        return app.historyStore.summary(group, days)
+        val sel = _state.value.selected ?: return 0 to 0
+        val group = sel.group ?: return 0 to 0
+        return app.historyStore.summary(sel.region, group, days)
     }
 
     fun nextOutageHint(): String? {

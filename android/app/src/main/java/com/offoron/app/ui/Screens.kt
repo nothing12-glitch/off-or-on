@@ -49,6 +49,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.LocationOn
@@ -512,8 +513,16 @@ private fun StatsScreen(viewModel: MainViewModel) {
         }
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(stats.first().dateIso.takeLast(5), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stats.last().dateIso.takeLast(5), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val firstLabel = stats.first().dateIso.takeLast(5)
+            val lastLabel = stats.last().dateIso.takeLast(5)
+            if (firstLabel == lastLabel) {
+                Spacer(Modifier.weight(1f))
+                Text(firstLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.weight(1f))
+            } else {
+                Text(firstLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(lastLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         Spacer(Modifier.height(16.dp))
         LazyColumn(Modifier.weight(1f)) {
@@ -592,20 +601,53 @@ private fun HomeScreen(
         if (selected == null) {
             item { Text("Немає збережених локацій — натисни «+» на вкладці «Локації» і вкажи назву, область та номер групи.") }
         } else {
-            val today = viewModel.todaySlots().flatMap { it.slots }
+            val today = viewModel.todaySlots().flatMap { it.slots}
+            val snapDays = state.snapshot?.days ?: emptyList()
+            val groupMissing = selected.group != null && snapDays.isNotEmpty() &&
+                snapDays.none { it.group == selected.group }
             if (today.isEmpty()) {
                 item {
-                    GlassCard(Modifier.fillMaxWidth(), tint = onGreen(), corner = 24.dp) {
-                        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Check, contentDescription = null, tint = onGreen(),
-                                modifier = Modifier.size(28.dp))
-                            Spacer(Modifier.size(14.dp))
-                            Column {
-                                Text("Сьогодні без вимкнень", fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(2.dp))
-                                Text("За графіком світло не чіпатимуть — стежимо далі.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    when {
+                        snapDays.isEmpty() -> GlassCard(Modifier.fillMaxWidth(), tint = unknownGray(), corner = 24.dp) {
+                            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.Info, contentDescription = null, tint = unknownGray(),
+                                    modifier = Modifier.size(28.dp))
+                                Spacer(Modifier.size(14.dp))
+                                Column {
+                                    Text("Немає опублікованого графіка", fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text("Для області «${com.offoron.app.data.Regions.name(selected.region)}» обленерго ще не опублікувало черги. Спробуй оновити пізніше.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        groupMissing -> GlassCard(Modifier.fillMaxWidth(), tint = warnAmber(), corner = 24.dp) {
+                            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.Info, contentDescription = null, tint = warnAmber(),
+                                    modifier = Modifier.size(28.dp))
+                                Spacer(Modifier.size(14.dp))
+                                Column {
+                                    Text("Черги ${selected.group} немає в графіку", fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text("Перевір номер у «Локаціях» — для «${com.offoron.app.data.Regions.name(selected.region)}» опубліковані інші черги.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        else -> GlassCard(Modifier.fillMaxWidth(), tint = onGreen(), corner = 24.dp) {
+                            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.Check, contentDescription = null, tint = onGreen(),
+                                    modifier = Modifier.size(28.dp))
+                                Spacer(Modifier.size(14.dp))
+                                Column {
+                                    Text("Сьогодні без вимкнень", fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text("За графіком світло не чіпатимуть — стежимо далі.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
                     }
@@ -870,7 +912,12 @@ private fun ScheduleScreen(state: HomeUiState) {
         }
         val shown = days.filter { group == null || it.group == group }
         if (shown.isEmpty()) {
-            Text("Графік ще не завантажено. Відкрий вкладку «Головна» і натисни ⏺ оновлення — або перевір, чи для твоєї області є дані на вкладці «Мапа».")
+            Text(
+                if (snap?.days != null && snap.days.isEmpty())
+                    "Для області «${com.offoron.app.data.Regions.name(snap.region)}» обленерго ще не опублікувало черги на найближчі дні. Спробуй оновити пізніше або обери іншу область на вкладці «Мапа»."
+                else
+                    "Графік ще не завантажено. Відкрий вкладку «Головна» і натисни ⏺ оновлення — або перевір, чи для твоєї області є дані на вкладці «Мапа».",
+            )
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(shown) { day ->
