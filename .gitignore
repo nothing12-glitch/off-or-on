@@ -16,3 +16,5 @@ DerivedData/
 # Misc
 dist/
 .DS_Store
+.admin-token-local.txt
+worker/.wrangler/

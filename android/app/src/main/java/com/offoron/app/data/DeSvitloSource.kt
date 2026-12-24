@@ -141,12 +141,11 @@ class DeSvitloSource : OffOrOnSource {
     }
 
     private fun getJsonObject(url: String): JsonObject {
-        check(key.isNotBlank()) { "DeSvitlo API key is not configured" }
-        val request = Request.Builder()
+        val builder = Request.Builder()
             .url(url)
             .header("Accept", "application/json")
-            .header("X-API-Key", key)
-            .build()
+        if (key.isNotBlank()) builder.header("X-API-Key", key)
+        val request = builder.build()
         client.newCall(request).execute().use { response ->
             val body = response.body?.string() ?: error("Empty body for $url")
             if (!response.isSuccessful) error("HTTP ${response.code} for $url")
@@ -155,6 +154,6 @@ class DeSvitloSource : OffOrOnSource {
     }
 
     private companion object {
-        const val base = "https://desvitlo.in.ua/api/v1"
+        const val base = "https://offoron-api.homakarsenij68.workers.dev/api/v1"
     }
 }

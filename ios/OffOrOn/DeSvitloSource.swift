@@ -21,7 +21,7 @@ final class DeSvitloSource: OffOrOnSource {
         config.timeoutIntervalForRequest = 20
         return URLSession(configuration: config)
     }()
-    private let base = "https://desvitlo.in.ua/api/v1"
+    private let base = "https://offoron-api.homakarsenij68.workers.dev/api/v1"
 
     func fetchSchedule(region: String) async throws -> ScheduleSnapshot {
         let root = try await getJSONObject("\(base)/schedules/today-tomorrow/\(Regions.normalize(region))")

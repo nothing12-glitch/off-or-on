@@ -2,6 +2,15 @@
   "name": "offoron-api",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
-  "limits": { "cpu_ms": 10000 },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "offoron-db",
+      "database_id": "50a0e7ed-00ea-4c57-a67f-8113441f68a0"
+    }
+  ],
+  "triggers": {
+    "crons": ["15 */6 * * *"]
+  }
 }

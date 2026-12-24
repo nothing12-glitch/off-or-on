@@ -40,7 +40,7 @@ fun LocationMapCard(
         Configuration.getInstance().load(
             context, context.getSharedPreferences("osmdroid", android.content.Context.MODE_PRIVATE),
         )
-        Configuration.getInstance().userAgentValue = "OffOrOnApp/0.6.3"
+        Configuration.getInstance().userAgentValue = "OffOrOnApp/0.6.4"
         MapView(context).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
