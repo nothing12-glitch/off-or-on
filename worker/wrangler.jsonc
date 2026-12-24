@@ -1,0 +1,7 @@
+{
+  "name": "offoron-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "limits": { "cpu_ms": 10000 },
+  "observability": { "enabled": true }
+}
