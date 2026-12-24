@@ -15,7 +15,9 @@
 
 ## Звідки дані
 
-Основне джерело — власний сервер `worker/` (Cloudflare Worker + D1 «offoron-db»), який синхронізує графіки 22 областей і Києва з API [«Де Світло»](https://desvitlo.in.ua) і дозволяє перевизначити будь-яку область вручну через `/admin`. Ключ DeSvitlo живе лише на сервері — у застунку його немає. Якщо власний сервер недоступний, застосунок автоматично перемикається на відкриті ендпоінти YASNO/ДТЕК (Київ і Дніпро).
+Основне джерело — власний сервер `worker/` (Cloudflare Worker + D1 «offoron-db»), який кожні 6 годин зеркалиє відкриті графіки з проєкту [outage-data-ua](https://github.com/uapowerguardkit/outage-data-ua) (MIT-ліцензія; агрегує опубліковані графіки обленерго) і дозволяє перевизначити будь-яку область вручну через `/admin`. Для Херсонської області відкритого набору немає — графік завантажується лише вручну. Якщо власний сервер недоступний, застосунок автоматично перемикається на відкриті ендпоінти YASNO/ДТЕК (Київ і Дніпро).
+
+Дані надаються «як є» — розклад може відрізнятися від фактичного стану мережі.
 
 ## Встановлення
 
@@ -36,7 +38,7 @@ dist/      — готові збірки
 Спільна логіка для обох платформ:
 
 - **Models** — UserLocation, DaySchedule, OutageSlot, ScheduleSnapshot, LiveStatus
-- **Sources** — DeSvitloSource (основне), YasnoSource (фолбек), CompositeSource (перемикає)
+- **Sources** — DeSvitloSource (ласкава назва власного сервера з даними outage-data-ua), YasnoSource (фолбек), CompositeSource (перемикає)
 - **Repository** — мережа + кеш (30 хв свіжості), при помилці віддає кеш
 - **Store** — локації та налаштування (DataStore / UserDefaults)
 - **Notifier** — нагадування (AlarmManager / UNUserNotificationCenter) + живі сповіщення
@@ -57,16 +59,6 @@ cd ios && xcodegen generate && xcodebuild -project OffOrOn.xcodeproj -scheme Off
 ```
 
 Або просто пуш у `main` — GitHub Actions збере IPA на macOS-раннері.
-
-### API-ключ «Де Світло»
-
-Ключ не лежить у репозиторії. Для локальної Android-збірки дода в `android/local.properties`:
-
-```
-desvitlo.api.key=dsv_...
-```
-
-Для iOS-збірок у CI поклади ключ у repository secret `DES_VITLO_API_KEY`. Без ключа застосунок працює на YASNO.
 
 ## Лицензія
 

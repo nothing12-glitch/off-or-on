@@ -20,11 +20,6 @@ jobs:
           java-version: "17"
           cache: gradle
 
-      - name: Inject DeSvitlo API key
-        env:
-          DES_VITLO_KEY: ${{ secrets.DES_VITLO_API_KEY }}
-        run: echo "desvitlo.api.key=$DES_VITLO_KEY" >> android/local.properties
-
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon

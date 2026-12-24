@@ -121,7 +121,7 @@ struct OffOrOnWidgetView: View {
             } else {
                 Text("Вимкнень не найближчим часом")
                     .font(.subheadline)
-                Text("За графіком «Де Світло» · \(Regions.name(entry.region))")
+                Text("За графіком outage-data-ua · \(Regions.name(entry.region))")
                     .font(.caption2).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
@@ -139,7 +139,7 @@ struct OffOrOnWidget: Widget {
             OffOrOnWidgetView(entry: entry)
         }
         .configurationDisplayName("Найближче вимкнення")
-        .description("Показує найближчий слот вимкнення за графіком «Де Світло».")
+        .description("Показує найближчий слот вимкнення за графіком outage-data-ua.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

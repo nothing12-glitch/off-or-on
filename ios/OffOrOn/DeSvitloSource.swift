@@ -1,19 +1,5 @@
 import Foundation
 
-enum ApiConfig {
-    // The app copies its Info.plist key into the shared app-group defaults on
-    // launch so the widget extension can pick it up even when its own plist
-    // placeholder was empty at build time.
-    static var deSvitloKey: String {
-        let shared = UserDefaults(suiteName: SharedContainer.groupID)?
-            .string(forKey: "de_svitlo_key")?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if !shared.isEmpty { return shared }
-        return (Bundle.main.infoDictionary?["DE_SVITLO_KEY"] as? String)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    }
-}
-
 final class DeSvitloSource: OffOrOnSource {
 
     private let session: URLSession = {
@@ -50,7 +36,7 @@ final class DeSvitloSource: OffOrOnSource {
             region: region,
             days: days.sorted { $0.dateIso == $1.dateIso ? QueueKey.compare($0.group, $1.group) : $0.dateIso < $1.dateIso },
             sourceUpdatedAt: updatedAt,
-            sourceName: "Де Світло"
+            sourceName: "outage-data-ua"
         )
     }
 
@@ -68,7 +54,7 @@ final class DeSvitloSource: OffOrOnSource {
         return LiveStatus(
             state: state,
             checkedAtMs: nowMs,
-            description: state == .off ? "За графіком «Де Світло»" : nil
+            description: state == .off ? "За графіком outage-data-ua" : nil
         )
     }
 
@@ -125,11 +111,9 @@ final class DeSvitloSource: OffOrOnSource {
     }
 
     private func getJSONObject(_ urlString: String) async throws -> [String: Any] {
-        guard !ApiConfig.deSvitloKey.isEmpty else { throw URLError(.unsupportedURL) }
         guard let url = URL(string: urlString) else { throw URLError(.badURL) }
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue(ApiConfig.deSvitloKey, forHTTPHeaderField: "X-API-Key")
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             throw URLError(.badServerResponse)

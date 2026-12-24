@@ -96,7 +96,7 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                             Text("Off or On?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
                             Spacer(Modifier.height(10.dp))
                             Text(
-                                "Показує, коли вимкнуть і повернуть світло —\nза графіками «Де Світло» та YASNO, без реклами й зайвого.",
+                                "Показує, коли вимкнуть і повернуть світло —\nза графіками outage-data-ua та YASNO, без реклами й зайвого.",
                                 textAlign = TextAlign.Center, color = Color(0xFF8A94A8),
                             )
                         }

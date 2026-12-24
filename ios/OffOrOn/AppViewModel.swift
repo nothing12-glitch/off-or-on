@@ -32,10 +32,6 @@ final class AppViewModel: ObservableObject {
         alertsEnabled = store.alertsEnabled
         showOnboarding = !store.onboardingDone && locations.isEmpty
         OutageNotifier.requestAuth()
-        if !ApiConfig.deSvitloKey.isEmpty,
-           let shared = UserDefaults(suiteName: SharedContainer.groupID) {
-            shared.set(ApiConfig.deSvitloKey, forKey: "de_svitlo_key")
-        }
         if let region = selected?.region {
             Task {
                 await loadQueues(region: region)
@@ -79,9 +75,6 @@ final class AppViewModel: ObservableObject {
             history.record(snapshot)
             if let shared = UserDefaults(suiteName: SharedContainer.groupID) {
                 shared.set(selected.region, forKey: "widget_region")
-                if !ApiConfig.deSvitloKey.isEmpty {
-                    shared.set(ApiConfig.deSvitloKey, forKey: "de_svitlo_key")
-                }
             }
             WidgetCenter.shared.reloadAllTimelines()
             OutageNotifier.rescheduleFor(location: selected, days: snapshot.days,
@@ -93,7 +86,7 @@ final class AppViewModel: ObservableObject {
             let status = LiveStatus(
                 state: state,
                 checkedAtMs: Int(Date().timeIntervalSince1970 * 1000),
-                description: state == .off ? "За графіком «Де Світло»" : nil
+                description: state == .off ? "За графіком outage-data-ua" : nil
             )
             if alertsEnabled, let previous = lastAlertState, previous != status.state,
                previous != .unknown, status.state != .unknown {

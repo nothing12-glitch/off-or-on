@@ -143,7 +143,7 @@ struct GroupMapView: View {
                         Label("Можливе / немає даних", systemImage: "circle.fill").foregroundStyle(.gray)
                     }
                     .font(.caption)
-                    Text("Кожне коло — група відключень, колір — статус просто зараз. Джерело: «Де Світло», резерв — YASNO.")
+                    Text("Кожне коло — група відключень, колір — статус просто зараз. Джерело: outage-data-ua, резерв — YASNO.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -421,7 +421,7 @@ struct ScheduleView: View {
                         Text("Графік відключень")
                             .font(.headline)
                         if let snap = vm.snapshot {
-                            Text("Область: \(Regions.name(snap.region)) · оновлено \(updateTime(snap.fetchedAtMs)) · «\(snap.sourceName ?? "Де Світло")»")
+                            Text("Область: \(Regions.name(snap.region)) · оновлено \(updateTime(snap.fetchedAtMs)) · «\(snap.sourceName ?? "outage-data-ua")»")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         } else {

@@ -1,4 +1,3 @@
-import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -35,16 +34,6 @@ android {
         buildConfig = true
     }
 }
-
-val desvitloProps = Properties().apply {
-    val f = rootProject.file("local.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
-}
-android.defaultConfig.buildConfigField(
-    "String",
-    "DE_SVITLO_KEY",
-    "\"${desvitloProps.getProperty("desvitlo.api.key", "")}\"",
-)
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")

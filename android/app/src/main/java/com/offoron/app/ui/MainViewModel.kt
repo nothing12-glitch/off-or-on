@@ -123,7 +123,7 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
                 LiveStatus(
                     state = state,
                     checkedAtEpochMs = System.currentTimeMillis(),
-                    description = if (state == PowerState.OFF) "За графіком «Де Світло»" else null,
+                    description = if (state == PowerState.OFF) "За графіком outage-data-ua" else null,
                 )
             } else null
             newStatus?.let { s ->

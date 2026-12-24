@@ -532,7 +532,7 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
             }
             Spacer(Modifier.height(8.dp))
             Text("Кожне коло — це група відключень. Колір показує статус прямо зараз. " +
-                "Джерело: «Де Світло», резерв — YASNO.",
+                "Джерело: outage-data-ua, резерв — YASNO.",
                 style = MaterialTheme.typography.bodySmall, color = Color.Gray)
         }
     }
@@ -554,7 +554,7 @@ private fun ScheduleScreen(state: HomeUiState) {
                     java.time.Instant.ofEpochMilli(snap.fetchedAtEpochMs)
                         .atZone(java.time.ZoneId.of("Europe/Kyiv"))
                         .toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
-                } · «${snap.sourceName ?: "Де Світло"}»"
+                } · «${snap.sourceName ?: "outage-data-ua"}»"
             else "Обери локацію — графік підтягнеться автоматично.",
             style = MaterialTheme.typography.bodySmall, color = Color.Gray,
         )

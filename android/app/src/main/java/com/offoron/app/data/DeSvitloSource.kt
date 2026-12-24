@@ -1,6 +1,5 @@
 package com.offoron.app.data
 
-import com.offoron.app.BuildConfig
 import com.offoron.app.data.model.DaySchedule
 import com.offoron.app.data.model.LiveStatus
 import com.offoron.app.data.model.OutageSlot
@@ -30,8 +29,6 @@ class DeSvitloSource : OffOrOnSource {
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
     private val json = Json { ignoreUnknownKeys = true }
-
-    private val key: String get() = BuildConfig.DE_SVITLO_KEY
 
     override suspend fun fetchSchedule(region: String): ScheduleSnapshot = withContext(Dispatchers.IO) {
         val root = getJsonObject("$base/schedules/today-tomorrow/${Regions.normalize(region)}")
@@ -65,7 +62,7 @@ class DeSvitloSource : OffOrOnSource {
                 x.dateIso.compareTo(y.dateIso).let { if (it != 0) it else QueueKey.compare(x.group, y.group) }
             },
             sourceUpdatedAt = updatedAt,
-            sourceName = "Де Світло",
+            sourceName = "outage-data-ua",
         )
     }
 
@@ -80,7 +77,7 @@ class DeSvitloSource : OffOrOnSource {
         LiveStatus(
             state = state ?: PowerState.UNKNOWN,
             checkedAtEpochMs = System.currentTimeMillis(),
-            description = if (state == PowerState.OFF) "За графіком «Де Світло»" else null,
+            description = if (state == PowerState.OFF) "За графіком outage-data-ua" else null,
         )
     }
 
@@ -144,7 +141,6 @@ class DeSvitloSource : OffOrOnSource {
         val builder = Request.Builder()
             .url(url)
             .header("Accept", "application/json")
-        if (key.isNotBlank()) builder.header("X-API-Key", key)
         val request = builder.build()
         client.newCall(request).execute().use { response ->
             val body = response.body?.string() ?: error("Empty body for $url")

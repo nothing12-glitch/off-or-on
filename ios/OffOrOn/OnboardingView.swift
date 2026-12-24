@@ -58,7 +58,7 @@ struct OnboardingView: View {
             Text("Off or On?")
                 .font(.largeTitle.bold())
                 .foregroundStyle(.white)
-            Text("Знає, коли вимкнуть і повернуть світло —\nза графіками «Де Світло» та YASNO, без зайвого.")
+            Text("Знає, коли вимкнуть і повернуть світло —\nза графіками outage-data-ua та YASNO, без зайвого.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
         }
