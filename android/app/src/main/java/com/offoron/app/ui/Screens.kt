@@ -102,12 +102,13 @@ private fun GlassCard(
     tint: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp)
-    val fill = tint?.copy(alpha = 0.18f) ?: Color(0x14FFFFFF)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    val fill = tint?.let {
+        androidx.compose.ui.graphics.lerp(cardColor(), it, 0.12f)
+    } ?: cardColor()
     val base = modifier
         .clip(shape)
         .background(fill)
-        .border(1.dp, Color(0x2EFFFFFF), shape)
     if (onClick == null) {
         Column(base, content = content)
     } else {
@@ -175,13 +176,10 @@ fun OffOrOnAppRoot(viewModel: MainViewModel) {
 
     if (wide) {
         Scaffold(
-            containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbar) },
             content = { padding ->
                 Row(Modifier.fillMaxSize().padding(padding)) {
-                    NavigationRail(
-                        modifier = Modifier.fillMaxHeight().background(Color(0x66121821)),
-                    ) {
+                    NavigationRail(modifier = Modifier.fillMaxHeight()) {
                         tabIcons.forEachIndexed { index, (icon, label) ->
                             NavigationRailItem(
                                 selected = tab == index,
@@ -197,10 +195,9 @@ fun OffOrOnAppRoot(viewModel: MainViewModel) {
         )
     } else {
         Scaffold(
-            containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                NavigationBar(containerColor = Color(0xCC0D1219)) {
+                NavigationBar {
                     tabIcons.forEachIndexed { index, (icon, label) ->
                         NavigationBarItem(
                             selected = tab == index, onClick = { tab = index },
@@ -240,13 +237,13 @@ private fun StatsScreen(viewModel: MainViewModel) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GlassCard(Modifier.weight(1f)) {
                 Column(Modifier.padding(14.dp)) {
-                    Text("${totalMin / 60}г ${totalMin % 60}хв", style = MaterialTheme.typography.titleLarge, color = Color(0xFFE53935))
+                    Text("${totalMin / 60}г ${totalMin % 60}хв", style = MaterialTheme.typography.titleLarge, color = offRed())
                     Text("загалом вимкнено", style = MaterialTheme.typography.bodySmall)
                 }
             }
             GlassCard(Modifier.weight(1f)) {
                 Column(Modifier.padding(14.dp)) {
-                    Text("$totalSlots", style = MaterialTheme.typography.titleLarge, color = Color(0xFFEF6C00))
+                    Text("$totalSlots", style = MaterialTheme.typography.titleLarge, color = warnAmber())
                     Text("відключень", style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -255,13 +252,15 @@ private fun StatsScreen(viewModel: MainViewModel) {
         Text("Хвилин вимкнено на день", style = MaterialTheme.typography.titleSmall)
         Spacer(Modifier.height(8.dp))
         val maxMin = stats.maxOf { it.totalMinutes }.coerceAtLeast(60)
+        val barRed = offRed()
+        val barGreenFaint = onGreen().copy(alpha = 0.35f)
         Canvas(Modifier.fillMaxWidth().height(180.dp)) {
             val barW = (size.width / stats.size).coerceAtMost(64.dp.toPx())
             val startX = (size.width - barW * stats.size) / 2
             stats.forEachIndexed { i, day ->
                 val h = (day.totalMinutes.toFloat() / maxMin) * size.height
                 drawRoundRect(
-                    color = if (day.totalMinutes > 0) Color(0xFFE53935) else Color(0xFF43A047).copy(alpha = 0.35f),
+                    color = if (day.totalMinutes > 0) barRed else barGreenFaint,
                     topLeft = androidx.compose.ui.geometry.Offset(startX + i * barW + barW * 0.15f, size.height - h),
                     size = androidx.compose.ui.geometry.Size(barW * 0.7f, h),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f, 4f),
@@ -270,8 +269,8 @@ private fun StatsScreen(viewModel: MainViewModel) {
         }
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(stats.first().dateIso.takeLast(5), style = MaterialTheme.typography.labelSmall, color = Color.Gray)
-            Text(stats.last().dateIso.takeLast(5), style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+            Text(stats.first().dateIso.takeLast(5), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stats.last().dateIso.takeLast(5), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(16.dp))
         LazyColumn(Modifier.weight(1f)) {
@@ -280,7 +279,7 @@ private fun StatsScreen(viewModel: MainViewModel) {
                     Text(day.dateIso, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     Text("${day.slotCount} сл.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     Text("${day.totalMinutes} хв", style = MaterialTheme.typography.bodyMedium,
-                        color = if (day.totalMinutes > 0) Color(0xFFE53935) else Color(0xFF43A047))
+                        color = if (day.totalMinutes > 0) offRed() else onGreen())
                 }
             }
         }
@@ -321,27 +320,19 @@ private fun HomeScreen(
                     label = "status",
                 ) { target ->
                     val (label, color) = when (target) {
-                        PowerState.OFF -> "ВИМКНЕНО" to Color(0xFFE53935)
-                        PowerState.ON -> "УВІМКНЕНО" to Color(0xFF43A047)
-                        PowerState.UNKNOWN -> "НЕМАЄ ДАНИХ" to Color.Gray
+                        PowerState.OFF -> "ВИМКНЕНО" to offRed()
+                        PowerState.ON -> "УВІМКНЕНО" to onGreen()
+                        PowerState.UNKNOWN -> "НЕМАЄ ДАНИХ" to MaterialTheme.colorScheme.onSurfaceVariant
                     }
-                    Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Box(
-                                Modifier.size(96.dp).background(
-                                    Brush.radialGradient(listOf(color.copy(alpha = 0.45f), Color.Transparent)),
-                                    CircleShape,
-                                ),
-                            )
-                            Icon(
-                                Icons.Filled.Lightbulb,
-                                contentDescription = null,
-                                tint = color,
-                                modifier = Modifier.size(44.dp),
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(label, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = color)
+                    Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            Icons.Filled.Lightbulb,
+                            contentDescription = null,
+                            tint = color,
+                            modifier = Modifier.size(44.dp),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = color)
                         state.status?.description?.let {
                             Spacer(Modifier.height(6.dp))
                             Text(it, style = MaterialTheme.typography.bodyMedium)
@@ -354,10 +345,10 @@ private fun HomeScreen(
             item {
                 GlassCard(
                     Modifier.fillMaxWidth(),
-                    tint = Color(0xFFEF6C00),
+                    tint = warnAmber(),
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Bolt, contentDescription = null, tint = Color(0xFFEF6C00))
+                        Icon(Icons.Outlined.Bolt, contentDescription = null, tint = warnAmber())
                         Spacer(Modifier.size(10.dp))
                         Text(hint, style = MaterialTheme.typography.bodyMedium)
                     }
@@ -370,7 +361,7 @@ private fun HomeScreen(
             item {
                 Text("Для цієї локації не вказано номер групи — тож точний статус «зараз» недоступний. " +
                     "Відкрий «Локації» → додай локацію з номером черги з платіжки або сайту обленерго (буває у форматі 1.2).",
-                    style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A94A8))
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (selected == null) {
@@ -383,7 +374,7 @@ private fun HomeScreen(
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Box(
                             Modifier.size(10.dp).align(Alignment.CenterVertically)
-                                .background(Color(0xFFFFA000), CircleShape)
+                                .background(warnAmber(), CircleShape)
                         )
                         Spacer(Modifier.size(12.dp))
                         Text("${slot.startIso.takeLast(5)} – ${slot.endIso.takeLast(5)}",
@@ -393,7 +384,7 @@ private fun HomeScreen(
             }
         }
         state.error?.let { err ->
-            item { Text(err, color = Color(0xFFE53935)) }
+            item { Text(err, color = offRed()) }
         }
     }
 }
@@ -431,9 +422,9 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
         }
         if (!covered) {
             item {
-                GlassCard(Modifier.fillMaxWidth(), tint = Color(0xFFEF6C00)) {
+                GlassCard(Modifier.fillMaxWidth(), tint = warnAmber()) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Lightbulb, contentDescription = null, tint = Color(0xFFEF6C00))
+                        Icon(Icons.Filled.Lightbulb, contentDescription = null, tint = warnAmber())
                         Spacer(Modifier.size(12.dp))
                         Column {
                             Text("Графіків для «${com.offoron.app.data.Regions.name(region)}» поки немає",
@@ -442,7 +433,7 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
                             Text("Відкриті джерела ще не публікують плани відключень для цієї області. " +
                                 "Ми стежимо за цим — щойно дані зʼявляться, область оновиться автоматично. " +
                                 "Поки що обери сусідню область зі списку вище.",
-                                style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A94A8))
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -457,7 +448,7 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
             Text(
                 if (state.groupMap.isEmpty()) "Дані ще не завантажено."
                 else "Зараз вимкнено груп: $offCount з ${state.groupMap.size}",
-                color = Color.Gray,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
         }
@@ -468,7 +459,7 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
                         Text("Свіжий графік ще не завантажено", fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(4.dp))
                         Text("Натисни ⏺ оновлення вгорі — тут зʼявляться всі черги області з їхнім статусом просто зараз.",
-                            style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A94A8))
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             } else {
@@ -487,15 +478,15 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
                         gridItems(groups) { group ->
                             val power = state.groupMap[group]
                             val color = when (power) {
-                                PowerState.OFF -> Color(0xFFE53935)
-                                PowerState.ON -> Color(0xFF43A047)
-                                else -> Color.LightGray
+                                PowerState.OFF -> offRed()
+                                PowerState.ON -> onGreen()
+                                else -> unknownGray()
                             }
                             Box(
                                 Modifier.size(56.dp)
                                     .background(color, CircleShape)
                                     .then(
-                                        if (group == myGroup) Modifier.border(3.dp, Color(0xFFFFC53D), CircleShape)
+                                        if (group == myGroup) Modifier.border(3.dp, warnAmber(), CircleShape)
                                         else Modifier
                                     ),
                                 contentAlignment = Alignment.Center,
@@ -508,24 +499,24 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
                     }
                 }
                 Spacer(Modifier.height(4.dp))
-                Text("☝️ Обведена жовтим — твоя черга.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A94A8))
+                Text("☝️ Обведена жовтим — твоя черга.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(12.dp).background(Color(0xFF43A047), CircleShape))
+                    Box(Modifier.size(12.dp).background(onGreen(), CircleShape))
                     Spacer(Modifier.size(6.dp))
                     Text("Увімкнено", style = MaterialTheme.typography.bodySmall)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(12.dp).background(Color(0xFFE53935), CircleShape))
+                    Box(Modifier.size(12.dp).background(offRed(), CircleShape))
                     Spacer(Modifier.size(6.dp))
                     Text("Вимкнено", style = MaterialTheme.typography.bodySmall)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(12.dp).background(Color.LightGray, CircleShape))
+                    Box(Modifier.size(12.dp).background(unknownGray(), CircleShape))
                     Spacer(Modifier.size(6.dp))
                     Text("Можливе / немає даних", style = MaterialTheme.typography.bodySmall)
                 }
@@ -533,7 +524,7 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
             Spacer(Modifier.height(8.dp))
             Text("Кожне коло — це група відключень. Колір показує статус прямо зараз. " +
                 "Джерело: outage-data-ua, резерв — YASNO.",
-                style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -556,7 +547,7 @@ private fun ScheduleScreen(state: HomeUiState) {
                         .toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
                 } · «${snap.sourceName ?: "outage-data-ua"}»"
             else "Обери локацію — графік підтягнеться автоматично.",
-            style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(12.dp))
         if (groups.isNotEmpty()) {
@@ -586,7 +577,7 @@ private fun ScheduleScreen(state: HomeUiState) {
                             } ?: day.dateIso
                             Text("$label · Черга ${day.group}", fontWeight = FontWeight.SemiBold)
                             if (day.slots.isEmpty()) {
-                                Text("—", color = Color.Gray)
+                                Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             } else {
                                 day.slots.forEach { slot ->
                                     Text("${slot.startIso.takeLast(5)} – ${slot.endIso.takeLast(5)}")
@@ -628,7 +619,7 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
                     },
                     trailingContent = {
                         Row {
-                            if (state.selected?.id == loc.id) Text("✓", color = Color(0xFF43A047))
+                            if (state.selected?.id == loc.id) Text("✓", color = onGreen())
                             IconButton(onClick = { viewModel.removeLocation(loc.id) }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Видалити")
                             }
@@ -640,12 +631,12 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
         item {
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.NotificationsActive, contentDescription = null, tint = Color(0xFFEF6C00))
+                    Icon(Icons.Filled.NotificationsActive, contentDescription = null, tint = warnAmber())
                     Spacer(Modifier.size(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Сповіщення «вимкнули / повернули»", fontWeight = FontWeight.SemiBold)
                         Text("Миттєво, коли світло зникає або повертається",
-                            style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = state.alertsEnabled, onCheckedChange = { viewModel.setAlerts(it) })
                 }
@@ -689,7 +680,7 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Назва (дім, офіс)") })
                     RegionDropdown(selected = newRegion, onSelect = { newRegion = it })
                     if (state.regionQueues.isNotEmpty()) {
-                        Text("Обери чергу з графіка:", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A94A8))
+                        Text("Обери чергу з графіка:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             state.regionQueues.forEach { q ->
                                 FilterChip(

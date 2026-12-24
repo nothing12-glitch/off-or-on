@@ -63,11 +63,7 @@ fun OnboardingScreen(viewModel: MainViewModel) {
         viewModel.loadQueues(region)
     }
 
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF0B0F14), Color(0xFF101826), Color(0xFF0D1219))),
-        ),
-    ) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -80,28 +76,20 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                 ) {
                     when (page) {
                         0 -> {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.size(140.dp).background(
-                                    Brush.radialGradient(listOf(Color(0x66FFC93C), Color.Transparent)),
-                                    CircleShape,
-                                ),
-                            ) {
-                                Icon(
-                                    Icons.Filled.Lightbulb, contentDescription = null,
-                                    tint = Color(0xFFFFD60A), modifier = Modifier.size(84.dp),
-                                )
-                            }
-                            Spacer(Modifier.height(24.dp))
+                            Icon(
+                                Icons.Filled.Lightbulb, contentDescription = null,
+                                tint = warnAmber(), modifier = Modifier.size(84.dp),
+                            )
+                            Spacer(Modifier.height(32.dp))
                             Text("Off or On?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
                             Spacer(Modifier.height(10.dp))
                             Text(
                                 "Показує, коли вимкнуть і повернуть світло —\nза графіками outage-data-ua та YASNO, без реклами й зайвого.",
-                                textAlign = TextAlign.Center, color = Color(0xFF8A94A8),
+                                textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         1 -> {
-                            Icon(Icons.Filled.LocationOn, null, tint = Color(0xFFFFC93C), modifier = Modifier.size(64.dp))
+                            Icon(Icons.Filled.LocationOn, null, tint = warnAmber(), modifier = Modifier.size(64.dp))
                             Spacer(Modifier.height(20.dp))
                             Text("Де ти?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(20.dp))
@@ -110,10 +98,10 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                             OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Назва локації (дім, офіс)") }, modifier = Modifier.imePadding())
                             Spacer(Modifier.height(12.dp))
                             Text("Область будь-коли можна змінити на вкладці «Мапа».",
-                                style = MaterialTheme.typography.bodySmall, color = Color(0xFF8A94A8))
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         else -> {
-                            Icon(Icons.Filled.Numbers, null, tint = Color(0xFFEF6C00), modifier = Modifier.size(64.dp))
+                            Icon(Icons.Filled.Numbers, null, tint = warnAmber(), modifier = Modifier.size(64.dp))
                             Spacer(Modifier.height(20.dp))
                             Text("Номер групи відключень", style = MaterialTheme.typography.titleLarge,
                                 textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
@@ -122,7 +110,7 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                                 "Обери свою чергу зі списку нижче — він взятий з актуального графіка для області " +
                                     "«${com.offoron.app.data.Regions.name(region)}». Якщо немає у списку, впиши вручну " +
                                     "(27 або 1.2 з платіжки). Можна пропустити і додати пізніше.",
-                                textAlign = TextAlign.Center, color = Color(0xFF8A94A8),
+                                textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             Spacer(Modifier.height(16.dp))
@@ -171,7 +159,7 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                 Text(if (pagerState.currentPage < 2) "Далі" else "Готово!", fontWeight = FontWeight.Bold)
             }
             TextButton(onClick = { viewModel.skipOnboarding() }, modifier = Modifier.padding(top = 8.dp)) {
-                Text("Пропустити", color = Color(0xFF8A94A8))
+                Text("Пропустити", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

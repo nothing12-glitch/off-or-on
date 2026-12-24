@@ -1,6 +1,7 @@
 package com.offoron.app.ui
 
 import android.graphics.drawable.GradientDrawable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -13,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
@@ -34,13 +36,17 @@ fun LocationMapCard(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val stroke = if (isSystemInDarkTheme()) 0xFF101214.toInt() else 0xFFFFFFFF.toInt()
+    val offArgb = offRed().toArgb()
+    val onArgb = onGreen().toArgb()
+    val unknownArgb = unknownGray().toArgb()
     val coords = remember { mutableStateMapOf<String, GeoPoint>() }
     var centered by remember { mutableStateOf(false) }
     val map = remember {
         Configuration.getInstance().load(
             context, context.getSharedPreferences("osmdroid", android.content.Context.MODE_PRIVATE),
         )
-        Configuration.getInstance().userAgentValue = "OffOrOnApp/0.6.4"
+        Configuration.getInstance().userAgentValue = "OffOrOnApp/0.6.5"
         MapView(context).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
@@ -84,14 +90,14 @@ fun LocationMapCard(
             coords.forEach { (id, point) ->
                 val loc = locations.firstOrNull { it.id == id } ?: return@forEach
                 val color = when (loc.group?.let { groupMap[it] } ?: PowerState.UNKNOWN) {
-                    PowerState.OFF -> 0xFFE53935.toInt()
-                    PowerState.ON -> 0xFF43A047.toInt()
-                    PowerState.UNKNOWN -> 0xFF9E9E9E.toInt()
+                    PowerState.OFF -> offArgb
+                    PowerState.ON -> onArgb
+                    PowerState.UNKNOWN -> unknownArgb
                 }
                 val marker = Marker(mv).apply {
                     position = point
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                    icon = circleDrawable(color)
+                    icon = circleDrawable(color, stroke)
                     title = loc.name
                 }
                 mv.overlays.add(marker)
@@ -107,9 +113,9 @@ fun LocationMapCard(
     )
 }
 
-private fun circleDrawable(color: Int): GradientDrawable = GradientDrawable().apply {
+private fun circleDrawable(color: Int, stroke: Int): GradientDrawable = GradientDrawable().apply {
     shape = GradientDrawable.OVAL
     setColor(color)
-    setStroke(3, 0xFFFFFFFF.toInt())
+    setStroke(3, stroke)
     setSize(48, 48)
 }
