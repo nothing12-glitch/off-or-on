@@ -15,12 +15,15 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Numbers
@@ -41,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -81,7 +85,7 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                                 tint = warnAmber(), modifier = Modifier.size(84.dp),
                             )
                             Spacer(Modifier.height(32.dp))
-                            Text("Off or On?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+                            Text("Off or On?", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold)
                             Spacer(Modifier.height(10.dp))
                             Text(
                                 "Показує, коли вимкнуть і повернуть світло —\nза графіками outage-data-ua та YASNO, без реклами й зайвого.",
@@ -145,6 +149,32 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                     }
                 }
             }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(bottom = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(3) { i ->
+                    val selected = pagerState.currentPage == i
+                    val dotWidth by androidx.compose.animation.core.animateDpAsState(
+                        if (selected) 26.dp else 8.dp,
+                        androidx.compose.animation.core.spring(
+                            dampingRatio = 0.6f, stiffness = 380f,
+                        ),
+                        label = "dot",
+                    )
+                    Box(
+                        Modifier
+                            .height(8.dp)
+                            .width(dotWidth)
+                            .clip(CircleShape)
+                            .background(
+                                if (selected) warnAmber()
+                                else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                    )
+                }
+            }
             Button(
                 onClick = {
                     if (pagerState.currentPage < 2) {
@@ -154,9 +184,16 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                             com.offoron.app.data.QueueKey.normalize(groupText))
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
             ) {
-                Text(if (pagerState.currentPage < 2) "Далі" else "Готово!", fontWeight = FontWeight.Bold)
+                if (pagerState.currentPage < 2) {
+                    Text("Далі", fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 8.dp))
+                    Icon(Icons.Filled.ArrowForward, contentDescription = null)
+                } else {
+                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                    Text("Готово!", fontWeight = FontWeight.Bold)
+                }
             }
             TextButton(onClick = { viewModel.skipOnboarding() }, modifier = Modifier.padding(top = 8.dp)) {
                 Text("Пропустити", color = MaterialTheme.colorScheme.onSurfaceVariant)

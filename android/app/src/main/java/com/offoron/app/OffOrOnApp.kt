@@ -35,8 +35,9 @@ class OffOrOnApp : Application() {
 
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             RefreshWorker.UNIQUE_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
-            PeriodicWorkRequestBuilder<RefreshWorker>(1, TimeUnit.HOURS).build(),
+            // UPDATE so installs that queued the old 1h interval adopt the new one.
+            ExistingPeriodicWorkPolicy.UPDATE,
+            PeriodicWorkRequestBuilder<RefreshWorker>(15, TimeUnit.MINUTES).build(),
         )
     }
 

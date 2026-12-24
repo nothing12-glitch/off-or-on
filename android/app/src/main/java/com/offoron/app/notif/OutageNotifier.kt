@@ -18,6 +18,7 @@ import java.time.ZoneId
 object OutageNotifier {
 
     const val CHANNEL_ID = "outage_alerts"
+    const val CHANNEL_DAILY = "daily_summary"
     private const val ACTION_OUTAGE_ALERT = "com.offoron.app.OUTAGE_ALERT"
     private const val ALARM_PREFS = "outage_alarms"
     private val KYIV = ZoneId.of("Europe/Kyiv")
@@ -27,6 +28,11 @@ object OutageNotifier {
         if (manager.getNotificationChannel(CHANNEL_ID) == null) {
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "Відключення світла", NotificationManager.IMPORTANCE_HIGH)
+            )
+        }
+        if (manager.getNotificationChannel(CHANNEL_DAILY) == null) {
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_DAILY, "Графік на день", NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
     }
@@ -137,6 +143,20 @@ object OutageNotifier {
             .build()
         context.getSystemService(NotificationManager::class.java)
             .notify(System.currentTimeMillis().toInt(), notification)
+    }
+
+    fun postDaily(context: Context, title: String, text: String) {
+        ensureChannel(context)
+        val notification = NotificationCompat.Builder(context, CHANNEL_DAILY)
+            .setSmallIcon(R.drawable.ic_bolt)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .build()
+        context.getSystemService(NotificationManager::class.java)
+            .notify("daily-${System.currentTimeMillis() / 86_400_000L}".hashCode(), notification)
     }
 
     private fun parseStart(day: DaySchedule, slot: OutageSlot): LocalDateTime? =

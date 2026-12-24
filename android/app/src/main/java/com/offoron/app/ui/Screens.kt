@@ -6,7 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -65,6 +67,9 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -100,9 +105,10 @@ private fun GlassCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     tint: Color? = null,
+    corner: androidx.compose.ui.unit.Dp = 20.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(corner)
     val fill = tint?.let {
         androidx.compose.ui.graphics.lerp(cardColor(), it, 0.12f)
     } ?: cardColor()
@@ -151,9 +157,11 @@ fun OffOrOnAppRoot(viewModel: MainViewModel) {
             transitionSpec = {
                 val forward = targetState > initialState
                 val dir = if (forward) 1 else -1
-                val enter = slideInHorizontally { width -> width / 6 * dir } + fadeIn()
-                val exit = slideOutHorizontally { width -> -width / 6 * dir } + fadeOut()
-                enter togetherWith exit
+                val spec = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntOffset>(
+                    dampingRatio = 0.74f, stiffness = 400f,
+                )
+                (slideInHorizontally(spec) { width -> width / 8 * dir } + fadeIn(tween(450)))
+                    .togetherWith(slideOutHorizontally(spec) { width -> -width / 8 * dir } + fadeOut(tween(200)))
             },
             label = "tabs",
         ) { current ->
@@ -220,9 +228,13 @@ private fun StatsScreen(viewModel: MainViewModel) {
     val hasGroup = viewModel.state.collectAsState().value.selected?.group != null
 
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(7, 14, 30).forEach { r ->
-                FilterChip(selected = range == r, onClick = { range = r }, label = { Text("$r дн") })
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf(7, 14, 30).forEachIndexed { i, r ->
+                SegmentedButton(
+                    selected = range == r,
+                    onClick = { range = r },
+                    shape = SegmentedButtonDefaults.itemShape(i, 3),
+                ) { Text("$r дн") }
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -305,7 +317,7 @@ private fun HomeScreen(
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = { viewModel.refresh(force = true) }) {
+                androidx.compose.material3.FilledIconButton(onClick = { viewModel.refresh(force = true) }) {
                     if (state.loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     else Icon(Icons.Default.Refresh, contentDescription = "Оновити")
                 }
@@ -313,10 +325,25 @@ private fun HomeScreen(
         }
         item {
             val power = state.status?.state ?: PowerState.UNKNOWN
-            GlassCard(Modifier.animateContentSize()) {
+            val stateColor = when (power) {
+                PowerState.OFF -> offRed()
+                PowerState.ON -> onGreen()
+                PowerState.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            GlassCard(
+                Modifier.fillMaxWidth().animateContentSize(),
+                tint = stateColor,
+                corner = 28.dp,
+            ) {
                 AnimatedContent(
                     targetState = power,
-                    transitionSpec = { fadeIn(tween(400)) togetherWith fadeOut(tween(200)) },
+                    transitionSpec = {
+                        val spec = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntOffset>(
+                            dampingRatio = 0.7f, stiffness = 300f,
+                        )
+                        (slideInVertically(spec) { it / 6 } + fadeIn(tween(400)))
+                            .togetherWith(slideOutVertically(spec) { -it / 6 } + fadeOut(tween(150)))
+                    },
                     label = "status",
                 ) { target ->
                     val (label, color) = when (target) {
@@ -324,17 +351,25 @@ private fun HomeScreen(
                         PowerState.ON -> "УВІМКНЕНО" to onGreen()
                         PowerState.UNKNOWN -> "НЕМАЄ ДАНИХ" to MaterialTheme.colorScheme.onSurfaceVariant
                     }
-                    Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 36.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         Icon(
                             Icons.Filled.Lightbulb,
                             contentDescription = null,
                             tint = color,
-                            modifier = Modifier.size(44.dp),
+                            modifier = Modifier.size(56.dp),
                         )
-                        Spacer(Modifier.height(12.dp))
-                        Text(label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = color)
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.displaySmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = color,
+                        )
                         state.status?.description?.let {
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(8.dp))
                             Text(it, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -370,7 +405,7 @@ private fun HomeScreen(
             item { Text("Сьогодні відключень за графіком немає.") }
         } else {
             items(today) { slot ->
-                GlassCard(Modifier.fillMaxWidth()) {
+                GlassCard(Modifier.fillMaxWidth(), corner = 16.dp) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Box(
                             Modifier.size(10.dp).align(Alignment.CenterVertically)
@@ -646,17 +681,17 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
             GlassCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text("Нагадування заздалегідь", fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(5, 10, 15, 30).forEach { minutes ->
-                            FilterChip(
+                    Spacer(Modifier.height(12.dp))
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        listOf(5, 10, 15, 30).forEachIndexed { i, minutes ->
+                            SegmentedButton(
                                 selected = lead == minutes,
                                 onClick = {
                                     lead = minutes
                                     viewModel.setLeadMinutes(minutes)
                                 },
-                                label = { Text("$minutes хв") },
-                            )
+                                shape = SegmentedButtonDefaults.itemShape(i, 4),
+                            ) { Text("${minutes} хв") }
                         }
                     }
                 }

@@ -14,8 +14,8 @@ android {
         applicationId = "com.offoron.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.6.5"
+        versionCode = 13
+        versionName = "0.6.7"
     }
 
     buildTypes {
@@ -36,14 +36,16 @@ android {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
+    val composeBom = platform("androidx.compose:compose-bom:2025.09.00")
     implementation(composeBom)
-    implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("androidx.navigation:navigation-compose:2.8.4")
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
+    implementation("androidx.navigation:navigation-compose:2.9.6")
     implementation("androidx.compose.ui:ui")
+    // Material 3 Expressive lives in material3 1.4.0+ (from this BOM).
     implementation("androidx.compose.material3:material3")
+    // material3 1.4 no longer bundles the icons; keep the extended set explicitly.
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
