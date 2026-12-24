@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -221,7 +222,7 @@ private fun StatsScreen(viewModel: MainViewModel) {
     val (totalMin, totalSlots) = viewModel.summaryForSelected(range)
     val hasGroup = viewModel.state.collectAsState().value.selected?.group != null
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(7, 14, 30).forEach { r ->
                 FilterChip(selected = range == r, onClick = { range = r }, label = { Text("$r дн") })
@@ -295,7 +296,7 @@ private fun HomeScreen(
 ) {
     val selected = state.selected
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -412,7 +413,7 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
     }
     val covered = com.offoron.app.data.Regions.isCovered(region)
     val offCount = state.groupMap.values.count { it == PowerState.OFF }
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
+    LazyColumn(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Мапа блімаутів", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -543,7 +544,7 @@ private fun ScheduleScreen(state: HomeUiState) {
     val groups = days.map { it.group }.distinct().sortedWith(com.offoron.app.data.QueueKey.comparator)
     var group by remember { mutableStateOf<String?>(null) }
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp)) {
         Text("Графік відключень", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         val snap = state.snapshot
@@ -608,7 +609,7 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
     var newRegion by remember { mutableStateOf("kyiv-city") }
     var lead by remember { mutableStateOf(10) }
 
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Локації", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
