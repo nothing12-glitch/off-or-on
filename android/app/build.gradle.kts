@@ -14,8 +14,8 @@ android {
         applicationId = "com.offoron.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "0.8.1"
+        versionCode = 22
+        versionName = "0.9.0"
     }
 
     buildTypes {

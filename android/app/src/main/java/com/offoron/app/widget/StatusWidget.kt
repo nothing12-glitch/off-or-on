@@ -1,6 +1,9 @@
 package com.offoron.app.widget
 
 import android.content.Context
+import androidx.compose.ui.unit.dp
+import androidx.glance.appwidget.LinearProgressIndicator
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.action.actionStartActivity
@@ -27,7 +30,10 @@ import kotlinx.coroutines.flow.first
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-private fun c(hex: String) = ColorProvider(android.graphics.Color.parseColor(hex))
+private fun c(hex: String) =
+    ColorProvider(androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(hex)))
+
+private data class WidgetRow(val name: String, val status: String, val progress: Float, val color: String)
 
 class StatusWidget : GlanceAppWidget() {
 
@@ -35,81 +41,74 @@ class StatusWidget : GlanceAppWidget() {
         val app = context.applicationContext as OffOrOnApp
         val selectedId = runCatching { app.locationStore.selectedId.first() }.getOrNull()
         val locations = runCatching { app.locationStore.locations.first() }.getOrNull().orEmpty()
-        val location = locations.firstOrNull { it.id == selectedId } ?: locations.firstOrNull()
-        val snapshot = location?.let {
-            runCatching { app.repository.schedule(it.region).getOrNull() }.getOrNull()
-        }
-
+            .sortedByDescending { it.id == selectedId }.take(4)
         val kyiv = ZonedDateTime.now(ZoneId.of("Europe/Kyiv"))
         val today = kyiv.toLocalDate().toString()
-        val nowMin = kyiv.hour * 60 + kyiv.minute
-        val group = location?.group
+        val now = kyiv.hour * 60 + kyiv.minute
 
-        // Without a queue number the region-wide schedule says nothing about this address.
-        val todays = if (group == null) emptyList() else snapshot?.days
-            ?.filter { it.dateIso == today && it.group == group }
-            ?.flatMap { it.slots }.orEmpty()
-        val isOff = todays.any { minutesOf(it.startIso) <= nowMin && nowMin < minutesOf(it.endIso) }
-        val nextMin = todays.mapNotNull { minutesOf(it.startIso) }.filter { it > nowMin }.sorted().firstOrNull()
-        val tomorrow = if (group == null) null else snapshot?.days
-            ?.filter { it.dateIso == kyiv.toLocalDate().plusDays(1).toString() && it.group == group }
-            ?.flatMap { it.slots }?.mapNotNull { minutesOf(it.startIso) }?.sorted()?.firstOrNull()
+        val rows = locations.map { loc ->
+            val day = runCatching { app.repository.schedule(loc.region).getOrNull() }.getOrNull()
+                ?.days?.firstOrNull { it.dateIso == today && it.group == loc.group }
+            if (day == null) {
+                WidgetRow(loc.name, if (loc.group == null) "вкажіть чергу" else "немає графіка", 0f, "#8E8E93")
+            } else {
+                val windows = day.slots.map {
+                    val start = minutesOf(it.startIso)
+                    val end = minutesOf(it.endIso)
+                    start to if (end <= start) end + 1440 else end
+                }
+                val current = windows.firstOrNull { now >= it.first && now < it.second }
+                // the current stretch runs from the last switch to the next one
+                val from = current?.first ?: windows.map { it.second }.filter { it <= now }.maxOrNull() ?: 0
+                val to = current?.second ?: windows.map { it.first }.filter { it > now }.minOrNull() ?: 1440
+                val until = "до %02d:%02d".format((to / 60) % 24, to % 60)
+                val progress = ((now - from).toFloat() / (to - from).coerceAtLeast(1)).coerceIn(0f, 1f)
+                if (current != null) WidgetRow(loc.name, "немає $until", progress, "#FF6B6B")
+                else WidgetRow(loc.name, "є $until", progress, "#4ADE80")
+            }
+        }
 
         provideContent {
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    .background(android.graphics.Color.parseColor("#101418"))
-                    .padding(14)
+                    .background(c("#000000"))
+                    .cornerRadius(24.dp)
+                    .padding(10.dp)
                     .clickable(actionStartActivity<MainActivity>()),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = when {
-                            group == null -> "Чергу не вказано"
-                            isOff -> "Вимкнено"
-                            else -> "Є світло"
-                        },
-                        style = TextStyle(
-                            fontWeight = FontWeight.Bold,
-                            color = when {
-                                group == null -> c("#9EA6AE")
-                                isOff -> c("#EF5350")
-                                else -> c("#66BB6A")
-                            },
-                        ),
-                    )
-                    Spacer(GlanceModifier.width(8))
-                    location?.let {
-                        Text(
-                            text = it.name + (it.group?.let { g -> " · група $g" } ?: ""),
-                            style = TextStyle(color = c("#9EA6AE")),
+                if (rows.isEmpty()) {
+                    Text("Додайте локацію в додатку", style = TextStyle(color = c("#FFFFFF")))
+                }
+                rows.forEach { row ->
+                    Column(
+                        GlanceModifier.fillMaxWidth().background(c("#1C1C1E"))
+                            .cornerRadius(16.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Row(GlanceModifier.fillMaxWidth()) {
+                            Text(row.name, maxLines = 1, modifier = GlanceModifier.defaultWeight(),
+                                style = TextStyle(color = c("#FFFFFF"), fontWeight = FontWeight.Bold))
+                            Text(row.status, maxLines = 1,
+                                style = TextStyle(color = c(row.color), fontWeight = FontWeight.Bold))
+                        }
+                        Spacer(GlanceModifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = row.progress,
+                            modifier = GlanceModifier.fillMaxWidth().height(5.dp),
+                            color = c(row.color),
+                            backgroundColor = c("#3A3A3C"),
                         )
                     }
+                    Spacer(GlanceModifier.height(6.dp))
                 }
-                Spacer(GlanceModifier.height(10))
-                val hint = when {
-                    group == null -> "Вкажи номер черги в додатку, щоб бачити статус"
-                    nextMin != null -> "Наступне вимкнення о %02d:%02d (через %d хв)".format(nextMin / 60, nextMin % 60, nextMin - nowMin)
-                    tomorrow != null -> "Наступне вимкнення завтра о %02d:%02d".format(tomorrow / 60, tomorrow % 60)
-                    snapshot != null -> "Сьогодні вимкнень немає"
-                    else -> "Немає кешованих даних. Відкрий додаток."
-                }
-                Text(text = hint, style = TextStyle(color = c("#E6E9EC")))
-                Spacer(GlanceModifier.fillMaxWidth().height(6))
-                Text(
-                    text = "Off or On? · " +
-                        kyiv.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
-                    style = TextStyle(color = c("#5C6670")),
-                )
             }
         }
     }
 
     private fun minutesOf(hhmm: String): Int {
         if (hhmm.length < 5) return 0
-        val h = hhmm.substring(0, 2).toIntOrNull() ?: 0
-        val m = hhmm.substring(3, 5).toIntOrNull() ?: 0
+        val h = hhmm.takeLast(5).substring(0, 2).toIntOrNull() ?: 0
+        val m = hhmm.takeLast(5).substring(3, 5).toIntOrNull() ?: 0
         return h * 60 + m
     }
 }

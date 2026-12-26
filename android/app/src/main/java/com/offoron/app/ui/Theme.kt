@@ -35,13 +35,13 @@ private val DarkScheme = darkColorScheme(
     onSecondary = Color(0xFF3A2E1A),
     secondaryContainer = Color(0xFF3A2E1D),
     onSecondaryContainer = Color(0xFFF0E0C0),
-    background = Color(0xFF101214),
+    background = Color(0xFF000000),
     onBackground = Color(0xFFE3E6E8),
-    surface = Color(0xFF101214),
+    surface = Color(0xFF000000),
     onSurface = Color(0xFFE3E6E8),
-    surfaceContainerLow = Color(0xFF1B1E22),
-    surfaceContainer = Color(0xFF1F2327),
-    surfaceContainerHigh = Color(0xFF252A2E),
+    surfaceContainerLow = Color(0xFF1C1C1E),
+    surfaceContainer = Color(0xFF1C1C1E),
+    surfaceContainerHigh = Color(0xFF2C2C2E),
     onSurfaceVariant = Color(0xFFA3A9B0),
     outlineVariant = Color(0xFF33383D),
     error = Color(0xFFF2B8B5),
@@ -57,7 +57,7 @@ fun OffOrOnTheme(content: @Composable () -> Unit) {
 
 @Composable
 fun cardColor(): Color =
-    if (isSystemInDarkTheme()) Color(0xFF1B1E22) else Color(0xFFFFFFFF)
+    if (isSystemInDarkTheme()) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
 
 @Composable
 fun offRed(): Color =

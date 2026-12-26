@@ -188,7 +188,7 @@ fun QueuePicker(
         } else {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 shown.forEach { q ->
-                    FilterChip(
+                    PillChip(
                         selected = selected == q,
                         onClick = { onSelect(q) },
                         label = { Text(q) },
@@ -350,6 +350,22 @@ private fun HomeHero(
             }
         }
     }
+}
+
+/** Capsule chip: the selected one is solid, like in the reference design. */
+@Composable
+private fun PillChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = label,
+        shape = CircleShape,
+        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.onSurface,
+            selectedLabelColor = MaterialTheme.colorScheme.surface,
+        ),
+        modifier = Modifier.height(40.dp),
+    )
 }
 
 /** Friendly placeholder for tabs that have nothing to show yet. */
@@ -686,7 +702,7 @@ private fun HomeScreen(
                     ) {
                         state.locations.forEach { loc ->
                             val isActive = loc.id == selected?.id
-                            FilterChip(
+                            PillChip(
                                 selected = isActive,
                                 onClick = {
                                     if (!isActive) {
@@ -1056,9 +1072,9 @@ private fun ScheduleScreen(state: HomeUiState) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             ) {
-                FilterChip(selected = group == null, onClick = { group = null }, label = { Text("Всі", maxLines = 1) })
+                PillChip(selected = group == null, onClick = { group = null }, label = { Text("Всі", maxLines = 1) })
                 groups.forEach { g ->
-                    FilterChip(selected = group == g, onClick = { group = g }, label = { Text("Черга $g", maxLines = 1) })
+                    PillChip(selected = group == g, onClick = { group = g }, label = { Text("Черга $g", maxLines = 1) })
                 }
             }
             Spacer(Modifier.height(12.dp))
