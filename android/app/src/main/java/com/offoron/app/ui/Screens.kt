@@ -272,91 +272,72 @@ private fun HomeHero(
     power: PowerState,
     description: String?,
     hint: String?,
+    hasSnapshot: Boolean,
+    hasSchedule: Boolean,
+    loading: Boolean,
+    onRetry: () -> Unit,
 ) {
-    val (label, color) = when (power) {
-        PowerState.OFF -> "ВИМКНЕНО" to offRed()
-        PowerState.ON -> "УВІМКНЕНО" to onGreen()
-        PowerState.UNKNOWN -> "НЕМАЄ ДАНИХ" to MaterialTheme.colorScheme.onSurfaceVariant
+    val color by androidx.compose.animation.animateColorAsState(
+        when (power) {
+            PowerState.ON -> onGreen()
+            PowerState.OFF -> offRed()
+            PowerState.UNKNOWN -> warnAmber()
+        },
+        tween(600), label = "color",
+    )
+    val title = when {
+        power == PowerState.ON -> "Світло є"
+        power == PowerState.OFF -> "Світла немає"
+        loading -> "Перевіряємо…"
+        !hasSnapshot -> "Дані ще не завантажені"
+        !hasSchedule -> "Графік не опубліковано"
+        else -> "Статус невідомий"
     }
-    val fill = cardColor()
     val pulse = rememberInfiniteTransition(label = "pulse")
     val beat by pulse.animateFloat(
-        0.35f, 1f,
-        infiniteRepeatable(tween(800), RepeatMode.Reverse),
+        0.6f, 1f,
+        infiniteRepeatable(tween(1600), RepeatMode.Reverse),
         label = "beat",
     )
-    Box(
+    val glow = if (power == PowerState.ON) beat else 0.45f
+    val fill = cardColor()
+    Column(
         Modifier.fillMaxWidth()
             .animateContentSize()
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(listOf(lerp(fill, color, 0.18f), fill))),
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
+            .background(Brush.verticalGradient(listOf(lerp(fill, color, 0.22f), fill)))
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Canvas(Modifier.align(Alignment.TopEnd).size(170.dp)) {
-            drawCircle(color.copy(alpha = 0.09f), radius = size.width / 2)
-            drawCircle(
-                color.copy(alpha = 0.06f),
-                radius = size.width / 3,
-                center = Offset(size.width * 0.72f, size.height * 0.28f),
-            )
+        Box(Modifier.size(168.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val r = size.minDimension / 2
+                drawCircle(color.copy(alpha = 0.10f * glow), radius = r)
+                drawCircle(color.copy(alpha = 0.18f * glow), radius = r * 0.76f)
+                drawCircle(color.copy(alpha = 0.28f * glow), radius = r * 0.54f)
+            }
+            Icon(Icons.Filled.Lightbulb, contentDescription = null, tint = color,
+                modifier = Modifier.size(72.dp))
         }
-        Column(Modifier.padding(24.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(10.dp)
-                        .background(
-                            color.copy(alpha = if (power == PowerState.OFF) beat else 1f),
-                            CircleShape,
-                        ),
-                )
-                Spacer(Modifier.size(8.dp))
-                Text("просто зараз", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.height(12.dp))
-            AnimatedContent(
-                targetState = power,
-                transitionSpec = {
-                    val spec = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntOffset>(
-                        dampingRatio = 0.7f, stiffness = 300f,
-                    )
-                    (slideInVertically(spec) { it / 6 } + fadeIn(tween(400)))
-                        .togetherWith(slideOutVertically(spec) { -it / 6 } + fadeOut(tween(150)))
-                },
-                label = "status",
-            ) { target ->
-                val (l, c) = when (target) {
-                    PowerState.OFF -> "ВИМКНЕНО" to offRed()
-                    PowerState.ON -> "УВІМКНЕНО" to onGreen()
-                    PowerState.UNKNOWN -> "НЕМАЄ ДАНИХ" to MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Text(l, style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.ExtraBold, color = c)
-            }
-            description?.let {
-                Spacer(Modifier.height(8.dp))
-                Text(it, style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            hint?.let {
-                Spacer(Modifier.height(18.dp))
-                Box(
-                    Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-                        .background(lerp(fill, color, 0.10f))
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Bolt, contentDescription = null,
-                            tint = color, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(10.dp))
-                        Text(it, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
+        Spacer(Modifier.height(12.dp))
+        Text(title, style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        (hint ?: description)?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+        if (power == PowerState.UNKNOWN) {
+            Spacer(Modifier.height(16.dp))
+            androidx.compose.material3.FilledTonalButton(onClick = onRetry, enabled = !loading) {
+                Text("Перевірити ще раз")
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OffOrOnAppRoot(viewModel: MainViewModel) {
     val state by viewModel.state.collectAsState()
@@ -651,9 +632,13 @@ private fun HomeScreen(
                 power = state.status?.state ?: PowerState.UNKNOWN,
                 description = state.status?.description,
                 hint = viewModel.nextOutageHint(),
+                hasSnapshot = state.snapshot != null,
+                hasSchedule = !state.snapshot?.days.isNullOrEmpty(),
+                loading = state.loading,
+                onRetry = { viewModel.refresh(force = true) },
             )
         }
-        item {
+        if (!state.snapshot?.days.isNullOrEmpty()) item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Сьогодні", style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -689,20 +674,7 @@ private fun HomeScreen(
             if (today.isEmpty()) {
                 item {
                     when {
-                        snapDays.isEmpty() -> GlassCard(Modifier.fillMaxWidth(), tint = unknownGray(), corner = 24.dp) {
-                            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.Info, contentDescription = null, tint = unknownGray(),
-                                    modifier = Modifier.size(28.dp))
-                                Spacer(Modifier.size(14.dp))
-                                Column {
-                                    Text("Немає опублікованого графіка", fontWeight = FontWeight.Bold)
-                                    Spacer(Modifier.height(2.dp))
-                                    Text("Для області «${com.offoron.app.data.Regions.name(selected.region)}» обленерго ще не опублікувало черги. Спробуй оновити пізніше.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
+                        snapDays.isEmpty() -> Unit
                         groupMissing -> GlassCard(Modifier.fillMaxWidth(), tint = warnAmber(), corner = 24.dp) {
                             Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Outlined.Info, contentDescription = null, tint = warnAmber(),
