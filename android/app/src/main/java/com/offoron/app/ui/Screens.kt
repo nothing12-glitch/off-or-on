@@ -899,7 +899,7 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
     LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Мапа блімаутів", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text("Мапа", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 if (covered) IconButton(onClick = { viewModel.loadMap(region) }) {
                     Icon(Icons.Default.Refresh, contentDescription = "Оновити")
                 }
@@ -933,7 +933,9 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
             return@LazyColumn
         }
         item {
-            LocationMapCard(state.locations, state.groupMap, Modifier.fillMaxWidth())
+            LocationMapCard(state.locations, state.groupMap,
+                Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)),
+                region = region, selectedId = state.selected?.id)
             Spacer(Modifier.height(10.dp))
         }
         item {
@@ -950,7 +952,7 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
                     Column(Modifier.padding(16.dp)) {
                         Text("Свіжий графік ще не завантажено", fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(4.dp))
-                        Text("Натисни ⏺ оновлення вгорі — тут зʼявляться всі черги області з їхнім статусом просто зараз.",
+                        Text("Натисни кнопку оновлення вгорі — тут зʼявляться всі черги області з їхнім статусом просто зараз.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -996,7 +998,8 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
         }
         item {
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(12.dp).background(onGreen(), CircleShape))
                     Spacer(Modifier.size(6.dp))
@@ -1014,7 +1017,7 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text("Кожне коло — це група відключень. Колір показує статус прямо зараз. " +
+            Text("На мапі — твої локації з номером черги, нижче — всі черги області. " +
                 "Джерело: outage-data-ua, резерв — YASNO.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

@@ -1,6 +1,5 @@
 package com.offoron.app.ui
 
-import android.graphics.drawable.GradientDrawable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +33,8 @@ fun LocationMapCard(
     locations: List<UserLocation>,
     groupMap: Map<String, PowerState>,
     modifier: Modifier = Modifier,
+    region: String? = null,
+    selectedId: String? = null,
 ) {
     val context = LocalContext.current
     val stroke = if (isSystemInDarkTheme()) 0xFF101214.toInt() else 0xFFFFFFFF.toInt()
@@ -89,7 +90,9 @@ fun LocationMapCard(
             mv.overlays.clear()
             coords.forEach { (id, point) ->
                 val loc = locations.firstOrNull { it.id == id } ?: return@forEach
-                val color = when (loc.group?.let { groupMap[it] } ?: PowerState.UNKNOWN) {
+                // groupMap describes one region only: don't colour locations from elsewhere
+                val known = if (region == null || loc.region == region) loc.group?.let { groupMap[it] } else null
+                val color = when (known ?: PowerState.UNKNOWN) {
                     PowerState.OFF -> offArgb
                     PowerState.ON -> onArgb
                     PowerState.UNKNOWN -> unknownArgb
@@ -97,13 +100,14 @@ fun LocationMapCard(
                 val marker = Marker(mv).apply {
                     position = point
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                    icon = circleDrawable(color, stroke)
+                    icon = markerDrawable(mv.context, color, loc.group ?: "?",
+                        if (id == selectedId) 0xFFF0B24C.toInt() else stroke, id == selectedId)
                     title = loc.name
                 }
                 mv.overlays.add(marker)
             }
             if (!centered) {
-                locations.firstOrNull()?.let { coords[it.id] }?.let {
+                (locations.firstOrNull { it.id == selectedId } ?: locations.firstOrNull())?.let { coords[it.id] }?.let {
                     mv.controller.setCenter(it)
                     centered = true
                 }
@@ -113,9 +117,28 @@ fun LocationMapCard(
     )
 }
 
-private fun circleDrawable(color: Int, stroke: Int): GradientDrawable = GradientDrawable().apply {
-    shape = GradientDrawable.OVAL
-    setColor(color)
-    setStroke(3, stroke)
-    setSize(48, 48)
+/** Round marker with the queue number; the selected location is bigger with an amber ring. */
+private fun markerDrawable(
+    context: android.content.Context,
+    color: Int,
+    label: String,
+    ring: Int,
+    selected: Boolean,
+): android.graphics.drawable.Drawable {
+    val density = context.resources.displayMetrics.density
+    val size = ((if (selected) 46 else 36) * density).toInt()
+    val bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    val c = size / 2f
+    paint.color = ring
+    canvas.drawCircle(c, c, c, paint)
+    paint.color = color
+    canvas.drawCircle(c, c, c - (if (selected) 4 else 2) * density, paint)
+    paint.color = 0xFF101214.toInt()
+    paint.textAlign = android.graphics.Paint.Align.CENTER
+    paint.textSize = size * 0.34f
+    paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
+    canvas.drawText(label, c, c - (paint.ascent() + paint.descent()) / 2, paint)
+    return android.graphics.drawable.BitmapDrawable(context.resources, bitmap)
 }
