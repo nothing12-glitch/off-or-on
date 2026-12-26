@@ -17,7 +17,10 @@ import java.time.ZoneId
 
 object OutageNotifier {
 
-    const val CHANNEL_ID = "outage_alerts"
+    const val CHANNEL_OFF = "power_off"
+    const val CHANNEL_ON = "power_on"
+    const val CHANNEL_SOON = "power_soon"
+    const val CHANNEL_CHANGE = "schedule_change"
     const val CHANNEL_DAILY = "daily_summary"
     private const val ACTION_OUTAGE_ALERT = "com.offoron.app.OUTAGE_ALERT"
     private const val ALARM_PREFS = "outage_alarms"
@@ -25,11 +28,21 @@ object OutageNotifier {
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Відключення світла", NotificationManager.IMPORTANCE_HIGH)
-            )
+        manager.deleteNotificationChannel("outage_alerts") // old channel without custom sounds
+        fun channel(id: String, name: String, sound: String) {
+            val uri = android.net.Uri.parse("android.resource://${context.packageName}/raw/$sound")
+            val attributes = android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                .build()
+            val c = NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH)
+            c.setSound(uri, attributes)
+            c.enableVibration(true)
+            manager.createNotificationChannel(c)
         }
+        channel(CHANNEL_OFF, "Світло вимкнули", "light_off")
+        channel(CHANNEL_ON, "Світло увімкнули", "light_on")
+        channel(CHANNEL_SOON, "Скоро вимкнуть", "light_soon")
+        channel(CHANNEL_CHANGE, "Зміни в графіку", "light_change")
         if (manager.getNotificationChannel(CHANNEL_DAILY) == null) {
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_DAILY, "Графік на день", NotificationManager.IMPORTANCE_DEFAULT)
@@ -132,12 +145,13 @@ object OutageNotifier {
         return if (raw <= 0) -raw + 1000 else raw + 1000
     }
 
-    fun postNow(context: Context, title: String, text: String) {
+    fun postNow(context: Context, title: String, text: String, channel: String = CHANNEL_SOON) {
         ensureChannel(context)
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_bolt)
             .setContentTitle(title)
             .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .build()

@@ -134,11 +134,11 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
                 ) {
                     when (s.state) {
                         PowerState.OFF ->
-                            OutageNotifier.postNow(app, "Світло вимкнули ⚡",
-                                "${selected.name} · група ${selected.group ?: "?"}")
+                            OutageNotifier.postNow(app, "Ой, лишенько! 🕯️",
+                                "${selected.name} · група ${selected.group ?: "?"}", OutageNotifier.CHANNEL_OFF)
                         PowerState.ON ->
-                            OutageNotifier.postNow(app, "Світло повернули 💡",
-                                "${selected.name} · усе гаразд")
+                            OutageNotifier.postNow(app, "Ура, хай буде світло! 💡",
+                                "${selected.name} · усе гаразд", OutageNotifier.CHANNEL_ON)
                         else -> Unit
                     }
                 }

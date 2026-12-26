@@ -27,19 +27,36 @@ class RefreshWorker(context: Context, params: WorkerParameters) :
             if (prev != null && prev != "UNKNOWN" && status.state.name != "UNKNOWN" && prev != status.state.name) {
                 when (status.state) {
                     com.offoron.app.data.model.PowerState.OFF ->
-                        OutageNotifier.postNow(applicationContext, "Світло вимкнули ⚡",
-                            "${target.name} · група ${target.group ?: "?"}")
+                        OutageNotifier.postNow(applicationContext, "Ой, лишенько! 🕯️",
+                            "Світло вимкнули · ${target.name} · група ${target.group ?: "?"}", OutageNotifier.CHANNEL_OFF)
                     com.offoron.app.data.model.PowerState.ON ->
-                        OutageNotifier.postNow(applicationContext, "Світло повернули 💡",
-                            "${target.name} · усе гаразд")
+                        OutageNotifier.postNow(applicationContext, "Ура, хай буде світло! 💡",
+                            "Світло повернули · ${target.name}", OutageNotifier.CHANNEL_ON)
                     else -> Unit
                 }
             }
             app.setLastAlertState(target.id, status.state.name)
         }
+        maybeScheduleChanged(app, snapshot, target)
         maybeDailySummary(app, snapshot, target)
         StatusWidgetReceiver.refreshWidgets(applicationContext)
         return Result.success()
+    }
+
+    // Push when today's windows differ from what we saw earlier today.
+    private fun maybeScheduleChanged(app: OffOrOnApp, snapshot: com.offoron.app.data.model.ScheduleSnapshot, target: com.offoron.app.data.model.UserLocation) {
+        val group = target.group ?: return
+        val today = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Kyiv")).toString()
+        val day = snapshot.days.firstOrNull { it.dateIso == today && it.group == group } ?: return
+        val value = "$today|" + day.slots.joinToString { "${it.startIso.takeLast(5)}–${it.endIso.takeLast(5)}" }
+        val prefs = applicationContext.getSharedPreferences("schedule_seen", Context.MODE_PRIVATE)
+        val key = "${target.id}_$group"
+        val old = prefs.getString(key, null)
+        prefs.edit().putString(key, value).apply()
+        if (old == null || old == value || !old.startsWith(today) || !app.alertsEnabled()) return
+        val windows = value.substringAfter('|').ifEmpty { "вимкнень немає" }
+        OutageNotifier.postNow(applicationContext, "Увага, графік змінився! 🔄",
+            "${target.name}: $windows", OutageNotifier.CHANNEL_CHANGE)
     }
 
     // One push per day, from ~07:00 Kyiv: today's windows for the user's queue,
