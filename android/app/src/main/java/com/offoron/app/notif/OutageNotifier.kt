@@ -74,10 +74,10 @@ object OutageNotifier {
                 val requestCode = requestCodeFor(location.id, start)
                 val intent = Intent(context, OutageAlarmReceiver::class.java).apply {
                     action = ACTION_OUTAGE_ALERT
-                    putExtra(OutageAlarmReceiver.EXTRA_TITLE, "Світло вимкнуть за ${leadMinutes} хв")
+                    putExtra(OutageAlarmReceiver.EXTRA_TITLE, "Скоро вимкнуть! ⏳ Лишилося ${leadMinutes} хв")
                     putExtra(
                         OutageAlarmReceiver.EXTRA_TEXT,
-                        "Група $group · ${location.name} · о ${
+                        "Заряджайте телефон 🔋 ${location.name} · група $group · о ${
                             start.format(DateTimeFormatter.ofPattern("HH:mm"))
                         }"
                     )
