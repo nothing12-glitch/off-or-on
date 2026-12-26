@@ -47,6 +47,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Info
@@ -357,8 +360,19 @@ private fun HomeHero(
 @Composable
 fun OffOrOnAppRoot(viewModel: MainViewModel) {
     val state by viewModel.state.collectAsState()
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
+    val haptics = LocalHapticFeedback.current
+    // Rapid double-taps punch through the AnimatedContent transition and can
+    // strand the selection one tab away from the visible screen.
+    val lastTabTap = remember { longArrayOf(0L) }
+    fun selectTab(index: Int) {
+        val t = System.currentTimeMillis()
+        if (t - lastTabTap[0] < 250) return
+        lastTabTap[0] = t
+        if (index != tab) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+        tab = index
+    }
 
     if (state.showOnboarding) {
         OnboardingScreen(viewModel)
@@ -415,7 +429,7 @@ fun OffOrOnAppRoot(viewModel: MainViewModel) {
                         tabIcons.forEachIndexed { index, (icon, label) ->
                             NavigationRailItem(
                                 selected = tab == index,
-                                onClick = { tab = index },
+                                onClick = { selectTab(index) },
                                 icon = { Icon(icon, contentDescription = null) },
                                 label = { Text(label) },
                             )
@@ -432,7 +446,7 @@ fun OffOrOnAppRoot(viewModel: MainViewModel) {
                 NavigationBar {
                     tabIcons.forEachIndexed { index, (icon, label) ->
                         NavigationBarItem(
-                            selected = tab == index, onClick = { tab = index },
+                            selected = tab == index, onClick = { selectTab(index) },
                             icon = { Icon(icon, contentDescription = null) },
                             label = { Text(if (label == "Статистика") "Стат." else label) },
                         )
@@ -548,6 +562,7 @@ private fun HomeScreen(
 ) {
     val selected = state.selected
     val now = nowMinutes()
+    val homeHaptics = LocalHapticFeedback.current
     LaunchedEffect(state.error) {
         state.error?.let { snackbar.showSnackbar(it) }
     }
@@ -562,16 +577,72 @@ private fun HomeScreen(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    selected?.name ?: "Додайте локацію",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.weight(1f),
-                )
-                androidx.compose.material3.FilledIconButton(onClick = { viewModel.refresh(force = true) }) {
-                    if (state.loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    else Icon(Icons.Default.Refresh, contentDescription = "Оновити")
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        selected?.name ?: "Додайте локацію",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    androidx.compose.material3.FilledIconButton(onClick = { viewModel.refresh(force = true) }) {
+                        if (state.loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Default.Refresh, contentDescription = "Оновити")
+                    }
+                }
+                state.snapshot?.let { snap ->
+                    val ageMin = ((System.currentTimeMillis() - snap.fetchedAtEpochMs) / 60_000L).toInt()
+                    val stamp = java.time.Instant.ofEpochMilli(snap.fetchedAtEpochMs)
+                        .atZone(java.time.ZoneId.of("Europe/Kyiv"))
+                        .toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+                    Text(
+                        when {
+                            ageMin < 1 -> "дані оновлено щойно"
+                            ageMin < 120 -> "дані оновлено $stamp"
+                            else -> "дані з кешу $stamp · ${ageMin / 60} год тому"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (ageMin < 120) MaterialTheme.colorScheme.onSurfaceVariant else warnAmber(),
+                    )
+                }
+                if (state.locations.size > 1) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    ) {
+                        state.locations.forEach { loc ->
+                            val isActive = loc.id == selected?.id
+                            FilterChip(
+                                selected = isActive,
+                                onClick = {
+                                    if (!isActive) {
+                                        homeHaptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                        viewModel.selectLocation(loc.id)
+                                    }
+                                },
+                                label = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        // groupMap only describes the selected region —
+                                        // never paint a dot for a location elsewhere.
+                                        val ps = if (loc.region == selected?.region)
+                                            state.groupMap[com.offoron.app.data.QueueKey.normalize(loc.group ?: "")]
+                                        else null
+                                        if (loc.group != null && ps != null && ps != com.offoron.app.data.model.PowerState.UNKNOWN) {
+                                            Box(
+                                                Modifier.size(8.dp).clip(CircleShape)
+                                                    .background(
+                                                        if (ps == com.offoron.app.data.model.PowerState.OFF) offRed() else onGreen(),
+                                                    ),
+                                            )
+                                            Spacer(Modifier.size(6.dp))
+                                        }
+                                        Text(loc.name)
+                                    }
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
