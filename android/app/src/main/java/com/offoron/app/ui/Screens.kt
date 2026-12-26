@@ -15,6 +15,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -338,6 +341,54 @@ private fun HomeHero(
     }
 }
 
+/** Floating pill bar: the active tab is a light capsule with its label. */
+@Composable
+private fun FloatingNavBar(
+    tabs: List<Pair<androidx.compose.ui.graphics.vector.ImageVector, String>>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+) {
+    Box(
+        Modifier.fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.widthIn(max = 420.dp).fillMaxWidth()
+                .clip(CircleShape)
+                .background(Color(0xFF2C2C2E))
+                .padding(6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEachIndexed { index, (icon, label) ->
+                val active = index == selected
+                val ink = if (active) Color(0xFF17191C) else Color.White
+                Row(
+                    Modifier.clip(CircleShape)
+                        .background(if (active) Color.White else Color.Transparent)
+                        .selectable(selected = active, role = Role.Tab) { onSelect(index) }
+                        .animateContentSize()
+                        .height(48.dp)
+                        .widthIn(min = 48.dp)
+                        .padding(horizontal = if (active) 16.dp else 12.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(icon, contentDescription = if (active) null else label, tint = ink)
+                    if (active) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(label, color = ink, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                            style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun OffOrOnAppRoot(viewModel: MainViewModel) {
     val state by viewModel.state.collectAsState()
@@ -424,15 +475,7 @@ fun OffOrOnAppRoot(viewModel: MainViewModel) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                NavigationBar {
-                    tabIcons.forEachIndexed { index, (icon, label) ->
-                        NavigationBarItem(
-                            selected = tab == index, onClick = { selectTab(index) },
-                            icon = { Icon(icon, contentDescription = null) },
-                            label = { Text(if (label == "Статистика") "Стат." else label) },
-                        )
-                    }
-                }
+                FloatingNavBar(tabIcons, tab, ::selectTab)
             },
             content = { padding -> content(Modifier.padding(padding)) },
         )
