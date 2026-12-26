@@ -17,30 +17,42 @@ class RefreshWorker(context: Context, params: WorkerParameters) :
         val selectedId = app.locationStore.selectedId.first()
         val target = app.locationStore.locations.first()
             .firstOrNull { it.id == selectedId } ?: location
-        val result = app.repository.schedule(target.region, forceRefresh = true)
-        val snapshot = result.getOrNull() ?: return Result.retry()
+        val snapshot = app.repository.schedule(target.region, forceRefresh = true).getOrNull()
+            ?: return Result.retry()
         app.historyStore.record(snapshot)
-        OutageNotifier.rescheduleFor(applicationContext, target, snapshot.days, app.leadMinutes())
-        val status = app.repository.status(target).getOrNull()
+        // every location with notifications on is watched, not only the selected one
+        val byRegion = mutableMapOf(target.region to snapshot)
+        for (loc in app.locationStore.locations.first().filter { it.notify }) {
+            val snap = byRegion[loc.region]
+                ?: app.repository.schedule(loc.region, forceRefresh = true).getOrNull()
+                    ?.also { byRegion[loc.region] = it }
+                ?: continue
+            checkLocation(app, snap, loc)
+        }
+        if (target.notify) maybeDailySummary(app, snapshot, target)
+        StatusWidgetReceiver.refreshWidgets(applicationContext)
+        return Result.success()
+    }
+
+    private suspend fun checkLocation(app: OffOrOnApp, snapshot: com.offoron.app.data.model.ScheduleSnapshot, loc: com.offoron.app.data.model.UserLocation) {
+        OutageNotifier.rescheduleFor(applicationContext, loc, snapshot.days, app.leadMinutes())
+        val status = app.repository.status(loc).getOrNull()
         if (status != null && app.alertsEnabled()) {
-            val prev = app.lastAlertState(target.id)
+            val prev = app.lastAlertState(loc.id)
             if (prev != null && prev != "UNKNOWN" && status.state.name != "UNKNOWN" && prev != status.state.name) {
                 when (status.state) {
                     com.offoron.app.data.model.PowerState.OFF ->
                         OutageNotifier.postNow(applicationContext, "Ой, лишенько! 🕯️",
-                            "Світло вимкнули · ${target.name} · група ${target.group ?: "?"}", OutageNotifier.CHANNEL_OFF)
+                            "Світло вимкнули · ${loc.name} · група ${loc.group ?: "?"}", OutageNotifier.CHANNEL_OFF)
                     com.offoron.app.data.model.PowerState.ON ->
                         OutageNotifier.postNow(applicationContext, "Ура, хай буде світло! 💡",
-                            "Світло повернули · ${target.name}", OutageNotifier.CHANNEL_ON)
+                            "Світло повернули · ${loc.name}", OutageNotifier.CHANNEL_ON)
                     else -> Unit
                 }
             }
-            app.setLastAlertState(target.id, status.state.name)
+            app.setLastAlertState(loc.id, status.state.name)
         }
-        maybeScheduleChanged(app, snapshot, target)
-        maybeDailySummary(app, snapshot, target)
-        StatusWidgetReceiver.refreshWidgets(applicationContext)
-        return Result.success()
+        maybeScheduleChanged(app, snapshot, loc)
     }
 
     // Push when today's windows differ from what we saw earlier today.

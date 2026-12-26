@@ -59,7 +59,7 @@ object OutageNotifier {
         cancelFor(context, location.id)
         // the user switched notifications off: background refresh must not re-arm reminders
         val settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-        if (!settings.getBoolean("live_alerts", true)) return
+        if (!settings.getBoolean("live_alerts", true) || !location.notify) return
         val alarmManager = context.getSystemService(AlarmManager::class.java)
         val prefs = context.getSharedPreferences(ALARM_PREFS, Context.MODE_PRIVATE)
         val group = location.group ?: return

@@ -9,6 +9,7 @@ data class UserLocation(
     val region: String = "kyiv",
     val group: String? = null,
     val addressQuery: String? = null,
+    val notify: Boolean = true,
 )
 
 @Serializable

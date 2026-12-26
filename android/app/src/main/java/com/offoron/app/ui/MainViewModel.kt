@@ -129,7 +129,7 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
             } else null
             newStatus?.let { s ->
                 val prev = app.lastAlertState(selected.id)
-                if (app.alertsEnabled() && prev != null && prev != "UNKNOWN" &&
+                if (app.alertsEnabled() && selected.notify && prev != null && prev != "UNKNOWN" &&
                     s.state.name != "UNKNOWN" && prev != s.state.name
                 ) {
                     when (s.state) {
@@ -174,6 +174,21 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
                 )
             )
             app.locationStore.select(id)
+        }
+    }
+
+    fun leadMinutes(): Int = app.leadMinutes()
+
+    fun setLocationNotify(location: UserLocation, enabled: Boolean) {
+        viewModelScope.launch {
+            val updated = location.copy(notify = enabled)
+            app.locationStore.upsert(updated)
+            app.setLastAlertState(location.id, null)
+            val snapshot = app.repository.schedule(location.region, forceRefresh = false).getOrNull()
+            withContext(Dispatchers.IO) {
+                if (!enabled) OutageNotifier.cancelFor(app, location.id)
+                else snapshot?.let { OutageNotifier.rescheduleFor(app, updated, it.days, app.leadMinutes()) }
+            }
         }
     }
 

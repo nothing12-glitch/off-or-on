@@ -1131,7 +1131,7 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
     var name by remember { mutableStateOf("") }
     var groupText by remember { mutableStateOf("") }
     var newRegion by remember { mutableStateOf("kyiv-city") }
-    var lead by remember { mutableStateOf(10) }
+    var lead by remember { mutableStateOf(viewModel.leadMinutes()) }
 
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp)) {
         item {
@@ -1145,6 +1145,7 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { viewModel.selectLocation(loc.id) },
             ) {
+                Column {
                 ListItem(
                     headlineContent = { Text(loc.name) },
                     supportingContent = {
@@ -1167,6 +1168,17 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
                         }
                     },
                 )
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(if (loc.notify) "Сповіщення увімкнені" else "Сповіщення вимкнені",
+                        modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Switch(checked = loc.notify, enabled = state.alertsEnabled,
+                        onCheckedChange = { viewModel.setLocationNotify(loc, it) })
+                }
+                }
             }
         }
         item {
