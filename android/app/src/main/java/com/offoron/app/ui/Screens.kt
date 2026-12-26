@@ -352,6 +352,37 @@ private fun HomeHero(
     }
 }
 
+/** Friendly placeholder for tabs that have nothing to show yet. */
+@Composable
+private fun EmptyState(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String) {
+    val appear = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, tween(600)) }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp)
+            .graphicsLayer {
+                alpha = appear.value
+                translationY = (1f - appear.value) * 40f
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(112.dp).clip(CircleShape)
+                .background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(52.dp),
+                tint = MaterialTheme.colorScheme.primary)
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
 /** Floating pill bar: the active tab is a light capsule with its label. */
 @Composable
 private fun FloatingNavBar(
@@ -517,11 +548,13 @@ private fun StatsScreen(viewModel: MainViewModel) {
         }
         Spacer(Modifier.height(16.dp))
         if (!hasGroup) {
-            Text("Вибери локацію з номером групи, щоб побачити статистику.")
+            EmptyState(Icons.Outlined.LocationOn, "Оберіть свою чергу",
+                "Виберіть локацію з номером групи, і тут з’явиться статистика.")
             return@Column
         }
         if (stats.isEmpty()) {
-            Text("Історії ще немає — вона накопичується автоматично після оновлень графіка.")
+            EmptyState(Icons.Outlined.Insights, "Поки порожньо",
+                "Історія накопичується сама після оновлень графіка. Загляньте трохи згодом.")
             return@Column
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1000,7 +1033,8 @@ private fun ScheduleScreen(state: HomeUiState) {
     val todayIso = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Kyiv")).toString()
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Графік відключень", style = MaterialTheme.typography.titleMedium)
+        Text("Графік відключень", style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(4.dp))
         val snap = state.snapshot
         Text(
