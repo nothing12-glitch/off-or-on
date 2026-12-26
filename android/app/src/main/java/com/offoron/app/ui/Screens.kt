@@ -15,6 +15,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -244,6 +245,8 @@ private fun DayTimeline(
     val track = MaterialTheme.colorScheme.surfaceContainerHigh
     val seg = warnAmber()
     val marker = MaterialTheme.colorScheme.onSurface
+    val grow = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { grow.animateTo(1f, tween(900)) }
     Canvas(modifier.fillMaxWidth().height(30.dp)) {
         val barH = 10.dp.toPx()
         val y = (size.height - barH) / 2
@@ -251,7 +254,7 @@ private fun DayTimeline(
         drawRoundRect(color = track, size = Size(size.width, barH), cornerRadius = CornerRadius(r))
         slots.forEach { (s, e) ->
             val x0 = size.width * (s.coerceIn(0, 1440) / 1440f)
-            val x1 = size.width * (e.coerceIn(0, 1440) / 1440f)
+            val x1 = x0 + (size.width * (e.coerceIn(0, 1440) / 1440f) - x0) * grow.value
             if (x1 - x0 > barH * 0.4f) {
                 drawRoundRect(
                     color = seg,
@@ -304,6 +307,11 @@ private fun HomeHero(
     )
     val glow = if (power == PowerState.ON) beat else 0.45f
     val fill = cardColor()
+    val bounce = remember { androidx.compose.animation.core.Animatable(0.6f) }
+    LaunchedEffect(power) {
+        bounce.snapTo(0.6f)
+        bounce.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 250f))
+    }
     Column(
         Modifier.fillMaxWidth()
             .animateContentSize()
@@ -320,7 +328,10 @@ private fun HomeHero(
                 drawCircle(color.copy(alpha = 0.28f * glow), radius = r * 0.54f)
             }
             Icon(Icons.Filled.Lightbulb, contentDescription = null, tint = color,
-                modifier = Modifier.size(72.dp))
+                modifier = Modifier.size(72.dp).graphicsLayer {
+                    scaleX = bounce.value
+                    scaleY = bounce.value
+                })
         }
         Spacer(Modifier.height(12.dp))
         Text(title, style = MaterialTheme.typography.headlineLarge,
@@ -365,10 +376,15 @@ private fun FloatingNavBar(
         ) {
             tabs.forEachIndexed { index, (icon, label) ->
                 val active = index == selected
-                val ink = if (active) Color(0xFF17191C) else Color.White
+                val ink by androidx.compose.animation.animateColorAsState(
+                    if (active) Color(0xFF17191C) else Color.White, tween(300), label = "ink",
+                )
+                val capsule by androidx.compose.animation.animateColorAsState(
+                    if (active) Color.White else Color.White.copy(alpha = 0f), tween(300), label = "capsule",
+                )
                 Row(
                     Modifier.clip(CircleShape)
-                        .background(if (active) Color.White else Color.Transparent)
+                        .background(capsule)
                         .selectable(selected = active, role = Role.Tab) { onSelect(index) }
                         .animateContentSize()
                         .height(48.dp)
@@ -489,7 +505,7 @@ private fun StatsScreen(viewModel: MainViewModel) {
     val (totalMin, totalSlots) = viewModel.summaryForSelected(range)
     val hasGroup = viewModel.state.collectAsState().value.selected?.group != null
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             listOf(7, 14, 30).forEachIndexed { i, r ->
                 SegmentedButton(
@@ -596,7 +612,7 @@ private fun HomeScreen(
         modifier = Modifier.fillMaxSize(),
     ) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(16.dp),
+        modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp),
     ) {
@@ -777,7 +793,7 @@ private fun HomeScreen(
                         else -> 0
                     }
                     GlassCard(
-                        Modifier.fillMaxWidth(),
+                        Modifier.animateItem().fillMaxWidth(),
                         corner = 18.dp,
                         tint = if (phase == 1) warnAmber() else null,
                     ) {
@@ -847,7 +863,7 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
     }
     val covered = com.offoron.app.data.Regions.isCovered(region)
     val offCount = state.groupMap.values.count { it == PowerState.OFF }
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Мапа блімаутів", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -983,7 +999,7 @@ private fun ScheduleScreen(state: HomeUiState) {
     val now = nowMinutes()
     val todayIso = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Kyiv")).toString()
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("Графік відключень", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         val snap = state.snapshot
@@ -1080,7 +1096,7 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
     var newRegion by remember { mutableStateOf("kyiv-city") }
     var lead by remember { mutableStateOf(10) }
 
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Локації", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))

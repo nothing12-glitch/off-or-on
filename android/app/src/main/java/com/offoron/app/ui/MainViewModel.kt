@@ -272,7 +272,7 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
         val active = todaySlots.firstOrNull { slot ->
             val s = minutesOf(slot.startIso) ?: return@firstOrNull false
             val e = minutesOf(slot.endIso) ?: return@firstOrNull false
-            s <= nowMinutes && nowMinutes < e
+            s <= nowMinutes && nowMinutes < (if (e <= s) e + 24 * 60 else e)
         }?.let { minutesOf(it.endIso) }
         if (active != null) {
             val remaining = ((active - nowMinutes) + 24 * 60) % (24 * 60)
@@ -305,8 +305,9 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
 
     private fun minutesOf(hhmm: String): Int? {
         if (hhmm.length < 5) return null
-        val h = hhmm.substring(0, 2).toIntOrNull() ?: return null
-        val m = hhmm.substring(3, 5).toIntOrNull() ?: return null
+        val t = hhmm.takeLast(5)
+        val h = t.substring(0, 2).toIntOrNull() ?: return null
+        val m = t.substring(3, 5).toIntOrNull() ?: return null
         return h * 60 + m
     }
 
