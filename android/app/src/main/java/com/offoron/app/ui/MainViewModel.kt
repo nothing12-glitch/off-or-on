@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -181,6 +182,22 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
             withContext(Dispatchers.IO) { OutageNotifier.cancelFor(app, id) }
             app.setLastAlertState(id, null)
             app.locationStore.remove(id)
+        }
+    }
+
+    fun updateLocation(id: String, name: String, group: String?, region: String) {
+        viewModelScope.launch {
+            val existing = app.locationStore.locations.first().firstOrNull { it.id == id }
+                ?: return@launch
+            app.locationStore.upsert(existing.copy(name = name, region = region, group = group))
+            app.setLastAlertState(id, null)
+            if (_state.value.selected?.id == id) {
+                if (region != existing.region) {
+                    _state.value = _state.value.copy(snapshot = null, status = null, groupMap = emptyMap())
+                    loadQueues(region)
+                }
+                refresh(force = true)
+            }
         }
     }
 

@@ -50,6 +50,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.LocationOn
@@ -547,9 +548,18 @@ private fun HomeScreen(
 ) {
     val selected = state.selected
     val now = nowMinutes()
+    LaunchedEffect(state.error) {
+        state.error?.let { snackbar.showSnackbar(it) }
+    }
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = state.loading,
+        onRefresh = { viewModel.refresh(force = true) },
+        modifier = Modifier.fillMaxSize(),
+    ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().statusBarsPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp),
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -733,6 +743,7 @@ private fun HomeScreen(
             item { Text(err, color = offRed()) }
         }
     }
+    }
 }
 
 
@@ -879,7 +890,10 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
 private fun ScheduleScreen(state: HomeUiState) {
     val days = state.snapshot?.days?.sortedBy { it.dateIso } ?: emptyList()
     val groups = days.map { it.group }.distinct().sortedWith(com.offoron.app.data.QueueKey.comparator)
-    var group by remember { mutableStateOf<String?>(null) }
+    val myGroup = state.selected?.group
+    var group by remember(myGroup, days.size) {
+        mutableStateOf(if (myGroup != null && days.any { it.group == myGroup }) myGroup else null)
+    }
     val now = nowMinutes()
     val todayIso = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Kyiv")).toString()
 
@@ -919,7 +933,7 @@ private fun ScheduleScreen(state: HomeUiState) {
                     "Графік ще не завантажено. Відкрий вкладку «Головна» і натисни ⏺ оновлення — або перевір, чи для твоєї області є дані на вкладці «Мапа».",
             )
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp)) {
                 items(shown) { day ->
                     GlassCard(Modifier.fillMaxWidth(), corner = 22.dp) {
                         Column(Modifier.padding(14.dp)) {
@@ -974,12 +988,13 @@ private fun ScheduleScreen(state: HomeUiState) {
 @Composable
 private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
     var showDialog by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<com.offoron.app.data.model.UserLocation?>(null) }
     var name by remember { mutableStateOf("") }
     var groupText by remember { mutableStateOf("") }
     var newRegion by remember { mutableStateOf("kyiv-city") }
     var lead by remember { mutableStateOf(10) }
 
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Локації", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -999,6 +1014,14 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
                     trailingContent = {
                         Row {
                             if (state.selected?.id == loc.id) Text("✓", color = onGreen())
+                            IconButton(onClick = {
+                                editing = loc
+                                name = loc.name
+                                groupText = loc.group ?: ""
+                                newRegion = loc.region
+                            }) {
+                                Icon(Icons.Outlined.Edit, contentDescription = "Редагувати")
+                            }
                             IconButton(onClick = { viewModel.removeLocation(loc.id) }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Видалити")
                             }
@@ -1043,14 +1066,15 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
         }
     }
 
-    if (showDialog) {
+    if (showDialog || editing != null) {
         LaunchedEffect(newRegion) { viewModel.loadQueues(newRegion) }
         AlertDialog(
             onDismissRequest = {
                 showDialog = false
+                editing = null
                 name = ""; groupText = ""
             },
-            title = { Text("Нова локація") },
+            title = { Text(if (editing != null) "Редагувати локацію" else "Нова локація") },
             text = {
                 Column(
                     Modifier.imePadding().safeDrawingPadding().verticalScroll(rememberScrollState()),
@@ -1082,13 +1106,17 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
                 TextButton(
                     enabled = name.isNotBlank(),
                     onClick = {
-                        viewModel.addLocation(name.trim(), com.offoron.app.data.QueueKey.normalize(groupText), newRegion)
+                        val g = com.offoron.app.data.QueueKey.normalize(groupText)
+                        val ed = editing
+                        if (ed != null) viewModel.updateLocation(ed.id, name.trim(), g, newRegion)
+                        else viewModel.addLocation(name.trim(), g, newRegion)
                         name = ""; groupText = ""
+                        editing = null
                         showDialog = false
                     },
-                ) { Text("Додати") }
+                ) { Text(if (editing != null) "Зберегти" else "Додати") }
             },
-            dismissButton = { TextButton(onClick = { showDialog = false }) { Text("Скасувати") } },
+            dismissButton = { TextButton(onClick = { showDialog = false; editing = null }) { Text("Скасувати") } },
         )
     }
 }
