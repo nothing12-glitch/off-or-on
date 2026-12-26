@@ -1231,6 +1231,24 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
                 }
             }
         }
+        item {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Тема", fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(12.dp))
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        listOf("Авто", "Світла", "Темна").forEachIndexed { i, title ->
+                            SegmentedButton(
+                                selected = ThemeChoice.mode == i,
+                                onClick = { ThemeChoice.set(context, i) },
+                                shape = SegmentedButtonDefaults.itemShape(i, 3),
+                            ) { Text(title) }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (showDialog || editing != null) {

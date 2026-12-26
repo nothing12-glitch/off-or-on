@@ -1,6 +1,18 @@
 package com.offoron.app.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -16,9 +28,9 @@ private val LightScheme = lightColorScheme(
     onSecondary = Color(0xFFFFFFFF),
     secondaryContainer = Color(0xFFF6E3C8),
     onSecondaryContainer = Color(0xFF271904),
-    background = Color(0xFFF7F8F9),
+    background = Color(0xFFF2F2F7),
     onBackground = Color(0xFF17191C),
-    surface = Color(0xFFF7F8F9),
+    surface = Color(0xFFF2F2F7),
     onSurface = Color(0xFF17191C),
     surfaceContainerLow = Color(0xFFFFFFFF),
     surfaceContainer = Color(0xFFFFFFFF),
@@ -47,12 +59,46 @@ private val DarkScheme = darkColorScheme(
     error = Color(0xFFF2B8B5),
 )
 
+/** 0 = follow the phone, 1 = light, 2 = dark. */
+object ThemeChoice {
+    var mode by mutableIntStateOf(0)
+        private set
+    private var loaded = false
+
+    fun load(context: Context) {
+        if (loaded) return
+        mode = context.getSharedPreferences("settings", Context.MODE_PRIVATE).getInt("theme_mode", 0)
+        loaded = true
+    }
+
+    fun set(context: Context, value: Int) {
+        mode = value
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putInt("theme_mode", value).apply()
+    }
+}
+
 @Composable
 fun OffOrOnTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) DarkScheme else LightScheme,
-        content = content,
-    )
+    ThemeChoice.load(LocalContext.current)
+    val system = LocalConfiguration.current
+    // Overriding uiMode makes every isSystemInDarkTheme() call below follow the user's choice.
+    val config = Configuration(system)
+    if (ThemeChoice.mode != 0) {
+        val night = if (ThemeChoice.mode == 2) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+    }
+    CompositionLocalProvider(LocalConfiguration provides config) {
+        val dark = isSystemInDarkTheme()
+        val view = LocalView.current
+        SideEffect {
+            (view.context as? Activity)?.window?.let { window ->
+                val bars = WindowCompat.getInsetsController(window, view)
+                bars.isAppearanceLightStatusBars = !dark
+                bars.isAppearanceLightNavigationBars = !dark
+            }
+        }
+        MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme, content = content)
+    }
 }
 
 @Composable
