@@ -15,6 +15,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
@@ -450,6 +451,7 @@ fun OffOrOnAppRoot(viewModel: MainViewModel) {
         Icons.Outlined.Map to "Мапа",
         Icons.Outlined.Insights to "Статистика",
         Icons.Outlined.LocationOn to "Локації",
+        Icons.Outlined.SportsEsports to "Ігри",
     )
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
 
@@ -478,7 +480,8 @@ fun OffOrOnAppRoot(viewModel: MainViewModel) {
                         1 -> ScheduleScreen(state)
                         2 -> GroupMapScreen(state, viewModel)
                         3 -> StatsScreen(viewModel)
-                        else -> LocationsScreen(state, viewModel)
+                        4 -> LocationsScreen(state, viewModel)
+                        else -> GamesScreen()
                     }
                 }
             }
