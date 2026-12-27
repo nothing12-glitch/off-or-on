@@ -15,6 +15,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.Button
 import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
@@ -1020,7 +1021,7 @@ private fun ScheduleScreen(state: HomeUiState) {
     val groups = days.map { it.group }.distinct().sortedWith(com.offoron.app.data.QueueKey.comparator)
     val myGroup = state.selected?.group
     var group by remember(myGroup, days.size) {
-        mutableStateOf(if (myGroup != null && days.any { it.group == myGroup }) myGroup else null)
+        mutableStateOf(if (myGroup != null && days.any { it.group == myGroup }) myGroup else groups.firstOrNull())
     }
     val now = nowMinutes()
     val todayIso = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Kyiv")).toString()
@@ -1046,65 +1047,54 @@ private fun ScheduleScreen(state: HomeUiState) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             ) {
-                PillChip(selected = group == null, onClick = { group = null }, label = { Text("Всі", maxLines = 1) })
                 groups.forEach { g ->
                     PillChip(selected = group == g, onClick = { group = g }, label = { Text("Черга $g", maxLines = 1) })
                 }
             }
             Spacer(Modifier.height(12.dp))
         }
-        val shown = days.filter { group == null || it.group == group }
-        if (shown.isEmpty()) {
-            Text(
-                if (snap?.days != null && snap.days.isEmpty())
-                    "Для області «${com.offoron.app.data.Regions.name(snap.region)}» обленерго ще не опублікувало черги на найближчі дні. Спробуй оновити пізніше або обери іншу область на вкладці «Мапа»."
-                else
-                    "Графік ще не завантажено. Відкрий вкладку «Головна» і натисни ⏺ оновлення — або перевір, чи для твоєї області є дані на вкладці «Мапа».",
-            )
+        var tomorrow by remember { mutableStateOf(false) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillChip(selected = !tomorrow, onClick = { tomorrow = false }, label = { Text("Сьогодні") })
+            PillChip(selected = tomorrow, onClick = { tomorrow = true }, label = { Text("Завтра") })
+        }
+        Spacer(Modifier.height(12.dp))
+        val date = if (tomorrow) LocalDate.parse(todayIso).plusDays(1).toString() else todayIso
+        val day = days.firstOrNull { it.dateIso == date && it.group == group }
+        if (day == null) {
+            EmptyState(Icons.Outlined.CalendarMonth, "Графіка ще немає",
+                "На цей день його не опубліковано або не завантажено.")
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp)) {
-                items(shown) { day ->
-                    GlassCard(Modifier.fillMaxWidth(), corner = 22.dp) {
-                        Column(Modifier.padding(14.dp)) {
-                            val date = runCatching { LocalDate.parse(day.dateIso) }.getOrNull()
-                            val label = date?.let {
-                                "${it.dayOfMonth} ${it.month.getDisplayName(TextStyle.SHORT, localeUk)}" +
-                                    " · ${it.dayOfWeek.getDisplayName(TextStyle.SHORT, localeUk)}"
-                            } ?: day.dateIso
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("$label · Черга ${day.group}", fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.weight(1f))
-                                if (day.dateIso == todayIso) {
-                                    Box(
-                                        Modifier.clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary)
-                                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                                    ) {
-                                        Text("сьогодні", style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onPrimary)
-                                    }
-                                }
-                            }
-                            if (day.slots.isEmpty()) {
-                                Spacer(Modifier.height(6.dp))
-                                Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            } else {
-                                Spacer(Modifier.height(10.dp))
-                                DayTimeline(
-                                    day.slots.mapNotNull { parseSlot(it) },
-                                    if (day.dateIso == todayIso) now else null,
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                day.slots.forEach { slot ->
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.size(7.dp).background(warnAmber(), CircleShape))
-                                        Spacer(Modifier.size(10.dp))
-                                        Text("${slot.startIso.takeLast(5)} – ${slot.endIso.takeLast(5)}",
-                                            style = MaterialTheme.typography.bodyMedium)
-                                    }
-                                    Spacer(Modifier.height(4.dp))
-                                }
-                            }
+            // parts of the day: (from, to, is there light)
+            val off = day.slots.mapNotNull { parseSlot(it) }
+                .map { (from, to) -> from to if (to <= from) 1440 else to }
+                .sortedBy { it.first }
+            val parts = mutableListOf<Triple<Int, Int, Boolean>>()
+            var last = 0
+            off.forEach { (from, to) ->
+                if (from > last) parts.add(Triple(last, from, true))
+                parts.add(Triple(from, to, false))
+                last = to
+            }
+            if (last < 1440) parts.add(Triple(last, 1440, true))
+            fun time(m: Int) = "%02d:%02d".format(m / 60, m % 60)
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(parts) { (from, to, light) ->
+                    val current = !tomorrow && now >= from && now < to
+                    GlassCard(
+                        Modifier.fillMaxWidth().then(
+                            if (current) Modifier.border(2.dp, MaterialTheme.colorScheme.primary,
+                                androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
+                            else Modifier,
+                        ),
+                    ) {
+                        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(10.dp).background(if (light) onGreen() else offRed(), CircleShape))
+                            Spacer(Modifier.width(12.dp))
+                            Text("${time(from)} – ${time(to)}", fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f))
+                            Text(if (light) "є світло" else "немає",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -1127,7 +1117,6 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Локації", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                IconButton(onClick = { showDialog = true }) { Icon(Icons.Default.Add, contentDescription = "Додати") }
             }
         }
         items(state.locations) { loc ->
@@ -1138,7 +1127,7 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
                 Column {
                 ListItem(
                     colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
-                    headlineContent = { Text(loc.name) },
+                    headlineContent = { Text(loc.name, style = MaterialTheme.typography.titleLarge) },
                     supportingContent = {
                         Text("Група ${loc.group ?: "?"} · ${com.offoron.app.data.Regions.name(loc.region)}")
                     },
@@ -1170,6 +1159,11 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
                         onCheckedChange = { viewModel.setLocationNotify(loc, it) })
                 }
                 }
+            }
+        }
+        item {
+            Button(onClick = { showDialog = true }, modifier = Modifier.fillMaxWidth().height(60.dp)) {
+                Text("Додати локацію", fontWeight = FontWeight.ExtraBold)
             }
         }
         item {
