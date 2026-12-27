@@ -72,7 +72,7 @@ fun OnboardingScreen(viewModel: MainViewModel) {
             Brush.verticalGradient(
                 listOf(
                     androidx.compose.ui.graphics.lerp(
-                        MaterialTheme.colorScheme.background, warnAmber(), 0.07f,
+                        MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.primary, 0.07f,
                     ),
                     MaterialTheme.colorScheme.background,
                 ),
@@ -91,21 +91,8 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                 ) {
                     when (page) {
                         0 -> {
-                            Box(
-                                Modifier.size(132.dp).clip(CircleShape)
-                                    .background(
-                                        androidx.compose.ui.graphics.lerp(
-                                            cardColor(), warnAmber(), 0.14f,
-                                        ),
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.Filled.Lightbulb, contentDescription = null,
-                                    tint = warnAmber(), modifier = Modifier.size(72.dp),
-                                )
-                            }
-                            Spacer(Modifier.height(32.dp))
+                            NightScene(Modifier.fillMaxWidth().height(300.dp))
+                            Spacer(Modifier.height(24.dp))
                             Text("Off or On?", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold)
                             Spacer(Modifier.height(10.dp))
                             Text(
@@ -118,12 +105,12 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                                 Modifier.size(104.dp).clip(CircleShape)
                                     .background(
                                         androidx.compose.ui.graphics.lerp(
-                                            cardColor(), warnAmber(), 0.14f,
+                                            cardColor(), MaterialTheme.colorScheme.primary, 0.14f,
                                         ),
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(Icons.Filled.LocationOn, null, tint = warnAmber(), modifier = Modifier.size(52.dp))
+                                Icon(Icons.Filled.LocationOn, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(52.dp))
                             }
                             Spacer(Modifier.height(20.dp))
                             Text("Де ти?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -140,12 +127,12 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                                 Modifier.size(104.dp).clip(CircleShape)
                                     .background(
                                         androidx.compose.ui.graphics.lerp(
-                                            cardColor(), warnAmber(), 0.14f,
+                                            cardColor(), MaterialTheme.colorScheme.primary, 0.14f,
                                         ),
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(Icons.Filled.Numbers, null, tint = warnAmber(), modifier = Modifier.size(52.dp))
+                                Icon(Icons.Filled.Numbers, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(52.dp))
                             }
                             Spacer(Modifier.height(20.dp))
                             Text("Номер групи відключень", style = MaterialTheme.typography.titleLarge,
@@ -160,12 +147,25 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                             )
                             Spacer(Modifier.height(16.dp))
                             if (ui.regionQueues.isNotEmpty()) {
-                                QueuePicker(
-                                    queues = ui.regionQueues,
-                                    selected = com.offoron.app.data.QueueKey.normalize(groupText),
-                                    onSelect = { groupText = it },
-                                    modifier = Modifier.fillMaxWidth(0.92f),
-                                )
+                                val chosen = com.offoron.app.data.QueueKey.normalize(groupText)
+                                ui.regionQueues.chunked(2).forEach { pair ->
+                                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        pair.forEach { q ->
+                                            val on = q == chosen
+                                            Button(
+                                                onClick = { groupText = q },
+                                                modifier = Modifier.weight(1f).height(60.dp),
+                                                shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+                                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                                    containerColor = if (on) MaterialTheme.colorScheme.primary else cardColor(),
+                                                    contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                                ),
+                                            ) { Text(q, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black) }
+                                        }
+                                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
                                 Spacer(Modifier.height(12.dp))
                             }
                             OutlinedTextField(
@@ -204,7 +204,7 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                             .width(dotWidth)
                             .clip(CircleShape)
                             .background(
-                                if (selected) warnAmber()
+                                if (selected) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.outlineVariant
                             ),
                     )
@@ -232,6 +232,67 @@ fun OnboardingScreen(viewModel: MainViewModel) {
             }
             TextButton(onClick = { viewModel.skipOnboarding() }, modifier = Modifier.padding(top = 8.dp)) {
                 Text("Пропустити", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** Night village: a spark runs down the wires and the windows light up one house after another. */
+@Composable
+private fun NightScene(modifier: Modifier) {
+    var time by remember { mutableStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val motion = android.animation.ValueAnimator.areAnimatorsEnabled()
+        if (!motion) time = 0.7f
+        var start = 0L
+        while (motion) {
+            androidx.compose.runtime.withFrameMillis {
+                if (start == 0L) start = it
+                time = ((it - start) % 8000L) / 8000f
+            }
+        }
+    }
+    androidx.compose.foundation.Canvas(
+        modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(36.dp)),
+    ) {
+        val w = size.width
+        val h = size.height
+        fun at(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x * w, y * h)
+        val color = androidx.compose.ui.graphics.Color(0xFFFFC66B)
+        drawRect(Brush.verticalGradient(listOf(
+            androidx.compose.ui.graphics.Color(0xFF050914), androidx.compose.ui.graphics.Color(0xFF1D2B4A))))
+        repeat(24) { i ->
+            drawCircle(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f), 2f,
+                at((i * 0.379f) % 1f, (i * 0.213f) % 0.4f))
+        }
+        drawCircle(androidx.compose.ui.graphics.Color(0xFFE9EEF7), 0.07f * h, at(0.82f, 0.14f))
+        val pole = androidx.compose.ui.graphics.Color(0xFF6A5A4A)
+        drawLine(pole, at(0.5f, 0.24f), at(0.5f, 0.95f), 10f)
+        drawLine(pole, at(0.42f, 0.27f), at(0.58f, 0.27f), 8f)
+        listOf(0.05f to 0.48f, 0.69f to 0.45f, 0.14f to 0.74f, 0.62f to 0.75f).forEachIndexed { i, (x, y) ->
+            val roofTop = at(x + 0.13f, y - 0.11f)
+            val top = at(0.5f, 0.27f)
+            drawLine(androidx.compose.ui.graphics.Color(0xFF56627D), top, roofTop, 2f)
+            val arrive = 0.1f + i * 0.13f
+            val run = (time - (arrive - 0.1f)) / 0.1f
+            if (run in 0f..1f) {
+                drawCircle(androidx.compose.ui.graphics.Color(0xFFFFF2B0), 8f,
+                    androidx.compose.ui.geometry.lerp(top, roofTop, run))
+            }
+            val lit = time >= arrive && time < 0.9f
+            if (lit) drawCircle(color.copy(alpha = 0.14f), 0.2f * w, at(x + 0.13f, y + 0.08f))
+            val roof = androidx.compose.ui.graphics.Path().apply {
+                moveTo((x - 0.02f) * w, y * h)
+                lineTo(roofTop.x, roofTop.y)
+                lineTo((x + 0.28f) * w, y * h)
+                close()
+            }
+            drawPath(roof, androidx.compose.ui.graphics.Color(0xFF3A2F35))
+            drawRect(androidx.compose.ui.graphics.Color(0xFF242B3D), at(x, y),
+                androidx.compose.ui.geometry.Size(0.26f * w, 0.17f * h))
+            listOf(0.035f, 0.155f).forEach { dx ->
+                drawRect(if (lit) color else androidx.compose.ui.graphics.Color(0xFF121826), at(x + dx, y + 0.04f),
+                    androidx.compose.ui.geometry.Size(0.07f * w, 0.07f * h))
             }
         }
     }
