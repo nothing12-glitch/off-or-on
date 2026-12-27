@@ -48,9 +48,11 @@ private fun Snake() {
     var dir by remember { mutableStateOf(1 to 0) }
     var moved by remember { mutableStateOf(1 to 0) }
     var over by remember { mutableStateOf(false) }
-    LaunchedEffect(over) {
-        while (!over) {
-            delay(220)
+    var running by remember { mutableStateOf(false) }
+    LaunchedEffect(over, running) {
+        while (running && !over) {
+            // a little faster with every apple
+            delay((260L - (body.size - 1) * 6).coerceAtLeast(120L))
             val head = body.first().first + dir.first to body.first().second + dir.second
             moved = dir
             val eats = head == food
@@ -79,8 +81,9 @@ private fun Snake() {
         body.forEach { cell(it, accent) }
         cell(food, apple)
     }
-    if (over) Button({ body = listOf(7 to 7); dir = 1 to 0; moved = 1 to 0; over = false }) { Text("Ще раз") }
-    fun turn(x: Int, y: Int) { if (x != -moved.first || y != -moved.second) dir = x to y }
+    if (over) Button({ body = listOf(7 to 7); dir = 1 to 0; moved = 1 to 0; over = false; running = false }) { Text("Ще раз") }
+    else FilledTonalButton({ running = !running }) { Text(if (running) "Пауза" else "Старт") }
+    fun turn(x: Int, y: Int) { if (x != -moved.first || y != -moved.second) { dir = x to y; if (!over) running = true } }
     FilledTonalButton({ turn(0, -1) }) { Text("▲") }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         FilledTonalButton({ turn(-1, 0) }) { Text("◀") }
