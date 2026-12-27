@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.Color
 // Minimal monochrome base + a single amber accent; follows system light/dark.
 
 private val LightScheme = lightColorScheme(
-    primary = Color(0xFF8A5300),
+    primary = Color(0xFF4D6B00),
     onPrimary = Color(0xFFFFFFFF),
     secondary = Color(0xFF6F5B40),
     onSecondary = Color(0xFFFFFFFF),
@@ -41,8 +41,8 @@ private val LightScheme = lightColorScheme(
 )
 
 private val DarkScheme = darkColorScheme(
-    primary = Color(0xFFF0B24C),
-    onPrimary = Color(0xFF2A1A00),
+    primary = Color(0xFFC9F73A),
+    onPrimary = Color(0xFF101204),
     secondary = Color(0xFFD6C3A8),
     onSecondary = Color(0xFF3A2E1A),
     secondaryContainer = Color(0xFF3A2E1D),
@@ -107,11 +107,11 @@ fun cardColor(): Color =
 
 @Composable
 fun offRed(): Color =
-    if (isSystemInDarkTheme()) Color(0xFFF87171) else Color(0xFFB91C1C)
+    if (isSystemInDarkTheme()) Color(0xFFFF5C35) else Color(0xFFB91C1C)
 
 @Composable
 fun onGreen(): Color =
-    if (isSystemInDarkTheme()) Color(0xFF4ADE80) else Color(0xFF15803D)
+    if (isSystemInDarkTheme()) Color(0xFFC9F73A) else Color(0xFF15803D)
 
 @Composable
 fun warnAmber(): Color =

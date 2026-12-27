@@ -271,6 +271,28 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
         return app.historyStore.summary(sel.region, group, days)
     }
 
+    /** Time left until the next switch today as "h:mm", or null when nothing more is planned. */
+    fun countdown(): String? {
+        val selected = _state.value.selected ?: return null
+        val group = selected.group ?: return null
+        val kyiv = java.time.ZonedDateTime.now(java.time.ZoneId.of("Europe/Kyiv"))
+        val today = kyiv.toLocalDate().toString()
+        val now = kyiv.hour * 60 + kyiv.minute
+        val windows = _state.value.snapshot?.days.orEmpty()
+            .filter { it.dateIso == today && it.group == group }
+            .flatMap { it.slots }
+            .mapNotNull {
+                val s = minutesOf(it.startIso) ?: return@mapNotNull null
+                val e = minutesOf(it.endIso) ?: return@mapNotNull null
+                s to if (e <= s) e + 24 * 60 else e
+            }
+        val target = windows.firstOrNull { now >= it.first && now < it.second }?.second
+            ?: windows.map { it.first }.filter { it > now }.minOrNull()
+            ?: return null
+        val left = target - now
+        return "%d:%02d".format(left / 60, left % 60)
+    }
+
     fun nextOutageHint(): String? {
         val selected = _state.value.selected ?: return null
         val group = selected.group ?: return null

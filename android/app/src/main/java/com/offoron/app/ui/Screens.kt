@@ -112,6 +112,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.offoron.app.data.model.OutageSlot
 import com.offoron.app.data.model.PowerState
 import kotlinx.coroutines.delay
@@ -242,15 +243,15 @@ private fun DayTimeline(
     nowMin: Int?,
     modifier: Modifier = Modifier,
 ) {
-    val track = MaterialTheme.colorScheme.surfaceContainerHigh
-    val seg = warnAmber()
+    val track = onGreen()
+    val seg = offRed()
     val marker = MaterialTheme.colorScheme.onSurface
     val grow = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) { grow.animateTo(1f, tween(900)) }
-    Canvas(modifier.fillMaxWidth().height(30.dp)) {
-        val barH = 10.dp.toPx()
+    Canvas(modifier.fillMaxWidth().height(40.dp)) {
+        val barH = 30.dp.toPx()
         val y = (size.height - barH) / 2
-        val r = barH / 2
+        val r = 8.dp.toPx()
         drawRoundRect(color = track, size = Size(size.width, barH), cornerRadius = CornerRadius(r))
         slots.forEach { (s, e) ->
             val x0 = size.width * (s.coerceIn(0, 1440) / 1440f)
@@ -267,7 +268,7 @@ private fun DayTimeline(
         nowMin?.let { n ->
             if (n in 0..1440) {
                 val x = size.width * (n / 1440f)
-                drawCircle(marker, radius = 4.5.dp.toPx(), center = Offset(x, y))
+                drawLine(marker, Offset(x, 0f), Offset(x, size.height), strokeWidth = 3.dp.toPx())
             }
         }
     }
@@ -278,6 +279,7 @@ private fun HomeHero(
     power: PowerState,
     description: String?,
     hint: String?,
+    countdown: String?,
     hasSnapshot: Boolean,
     hasSchedule: Boolean,
     loading: Boolean,
@@ -299,49 +301,25 @@ private fun HomeHero(
         !hasSchedule -> "Графік не опубліковано"
         else -> "Статус невідомий"
     }
-    val pulse = rememberInfiniteTransition(label = "pulse")
-    val beat by pulse.animateFloat(
-        0.6f, 1f,
-        infiniteRepeatable(tween(1600), RepeatMode.Reverse),
-        label = "beat",
-    )
-    val glow = if (power == PowerState.ON) beat else 0.45f
-    val fill = cardColor()
-    val bounce = remember { androidx.compose.animation.core.Animatable(0.6f) }
-    LaunchedEffect(power) {
-        bounce.snapTo(0.6f)
-        bounce.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 250f))
-    }
     Column(
         Modifier.fillMaxWidth()
             .animateContentSize()
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
-            .background(Brush.verticalGradient(listOf(lerp(fill, color, 0.22f), fill)))
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(36.dp))
+            .background(cardColor())
             .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(168.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                val r = size.minDimension / 2
-                drawCircle(color.copy(alpha = 0.10f * glow), radius = r)
-                drawCircle(color.copy(alpha = 0.18f * glow), radius = r * 0.76f)
-                drawCircle(color.copy(alpha = 0.28f * glow), radius = r * 0.54f)
-            }
-            Icon(Icons.Filled.Lightbulb, contentDescription = null, tint = color,
-                modifier = Modifier.size(72.dp).graphicsLayer {
-                    scaleX = bounce.value
-                    scaleY = bounce.value
-                })
+        Text(title, color = color, fontWeight = FontWeight.Black,
+            style = MaterialTheme.typography.headlineLarge)
+        if (power != PowerState.UNKNOWN && countdown != null) {
+            Text(countdown, color = color, fontSize = 96.sp, lineHeight = 104.sp,
+                fontWeight = FontWeight.Black, maxLines = 1)
+            Text(if (power == PowerState.ON) "до вимкнення" else "до увімкнення",
+                fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.height(12.dp))
-        Text(title, style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.ExtraBold,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         (hint ?: description)?.let {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
             Text(it, style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (power == PowerState.UNKNOWN) {
             Spacer(Modifier.height(16.dp))
@@ -352,7 +330,6 @@ private fun HomeHero(
     }
 }
 
-/** Capsule chip: the selected one is solid, like in the reference design. */
 @Composable
 private fun PillChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit) {
     FilterChip(
@@ -399,7 +376,7 @@ private fun EmptyState(icon: androidx.compose.ui.graphics.vector.ImageVector, ti
     }
 }
 
-/** Floating pill bar: the active tab is a light capsule with its label. */
+/** Bottom panel built like the cards: icon and label, the active tab in the accent colour. */
 @Composable
 private fun FloatingNavBar(
     tabs: List<Pair<androidx.compose.ui.graphics.vector.ImageVector, String>>,
@@ -410,42 +387,35 @@ private fun FloatingNavBar(
         Modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.widthIn(max = 420.dp).fillMaxWidth()
-                .clip(CircleShape)
-                .background(Color(0xFF2C2C2E))
+            Modifier.widthIn(max = 500.dp).fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
+                .background(cardColor())
                 .padding(6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             tabs.forEachIndexed { index, (icon, label) ->
                 val active = index == selected
                 val ink by androidx.compose.animation.animateColorAsState(
-                    if (active) Color(0xFF17191C) else Color.White, tween(300), label = "ink",
+                    if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tween(300), label = "ink",
                 )
                 val capsule by androidx.compose.animation.animateColorAsState(
-                    if (active) Color.White else Color.White.copy(alpha = 0f), tween(300), label = "capsule",
+                    MaterialTheme.colorScheme.primary.copy(alpha = if (active) 1f else 0f), tween(300), label = "capsule",
                 )
-                Row(
-                    Modifier.clip(CircleShape)
+                Column(
+                    Modifier.weight(1f)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
                         .background(capsule)
                         .selectable(selected = active, role = Role.Tab) { onSelect(index) }
-                        .animateContentSize()
-                        .height(48.dp)
-                        .widthIn(min = 48.dp)
-                        .padding(horizontal = if (active) 16.dp else 12.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(icon, contentDescription = if (active) null else label, tint = ink)
-                    if (active) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(label, color = ink, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                            style = MaterialTheme.typography.labelLarge)
-                    }
+                    Icon(icon, contentDescription = null, tint = ink)
+                    Text(label, color = ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
         }
@@ -740,6 +710,7 @@ private fun HomeScreen(
                 power = state.status?.state ?: PowerState.UNKNOWN,
                 description = state.status?.description,
                 hint = viewModel.nextOutageHint(),
+                countdown = viewModel.countdown(),
                 hasSnapshot = state.snapshot != null,
                 hasSchedule = !state.snapshot?.days.isNullOrEmpty(),
                 loading = state.loading,
