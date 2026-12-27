@@ -69,7 +69,8 @@ private fun Snake() {
     val accent = MaterialTheme.colorScheme.primary
     val bg = cardColor()
     val apple = offRed()
-    Text("Рахунок: ${body.size - 1}")
+    val best = rememberBest("snake", body.size - 1)
+    Text("Рахунок: ${body.size - 1} · Рекорд: $best")
     Canvas(Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f)) {
         val c = size.width / n
         drawRect(bg)
@@ -116,7 +117,8 @@ private fun slide(b: List<Int>, dir: Int): List<Int> {
 private fun Game2048() {
     var board by remember { mutableStateOf(spawn(spawn(List(16) { 0 }))) }
     val over = (0..3).all { slide(board, it) == board }
-    Text(if (over) "Ходів більше немає" else "Проведіть пальцем по полю")
+    val best = rememberBest("2048", board.maxOf { it })
+    Text(if (over) "Ходів більше немає · Рекорд: $best" else "Найбільша плитка за весь час: $best")
     Column(
         Modifier.widthIn(max = 360.dp).fillMaxWidth().pointerInput(Unit) {
             var total = Offset.Zero
@@ -205,4 +207,19 @@ private fun Mines() {
         }
     }
     Button({ mines = emptySet(); open = emptySet(); flags = emptySet() }) { Text("Нова гра") }
+}
+
+/** The best result for a game, kept between launches. */
+@Composable
+private fun rememberBest(game: String, score: Int): Int {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("games", android.content.Context.MODE_PRIVATE) }
+    var best by remember { mutableStateOf(prefs.getInt(game, 0)) }
+    LaunchedEffect(score) {
+        if (score > best) {
+            best = score
+            prefs.edit().putInt(game, score).apply()
+        }
+    }
+    return best
 }
