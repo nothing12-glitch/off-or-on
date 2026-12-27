@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -97,8 +99,18 @@ fun OffOrOnTheme(content: @Composable () -> Unit) {
                 bars.isAppearanceLightNavigationBars = !dark
             }
         }
-        MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme, content = content)
+        MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme, typography = AppType, content = content)
     }
+}
+
+/** Heavy headings everywhere, so every screen matches the home card. */
+private val AppType = Typography().run {
+    copy(
+        headlineLarge = headlineLarge.copy(fontWeight = FontWeight.Black),
+        headlineMedium = headlineMedium.copy(fontWeight = FontWeight.Black),
+        titleLarge = titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+        titleMedium = titleMedium.copy(fontWeight = FontWeight.Bold),
+    )
 }
 
 @Composable

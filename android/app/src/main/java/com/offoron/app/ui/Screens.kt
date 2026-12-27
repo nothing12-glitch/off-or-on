@@ -132,7 +132,7 @@ private fun GlassCard(
     corner: androidx.compose.ui.unit.Dp = 20.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(corner)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(maxOf(corner, 28.dp))
     val fill = tint?.let {
         androidx.compose.ui.graphics.lerp(cardColor(), it, 0.12f)
     } ?: cardColor()
@@ -1126,7 +1126,7 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Локації", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text("Локації", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
                 IconButton(onClick = { showDialog = true }) { Icon(Icons.Default.Add, contentDescription = "Додати") }
             }
         }
@@ -1137,6 +1137,7 @@ private fun LocationsScreen(state: HomeUiState, viewModel: MainViewModel) {
             ) {
                 Column {
                 ListItem(
+                    colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
                     headlineContent = { Text(loc.name) },
                     supportingContent = {
                         Text("Група ${loc.group ?: "?"} · ${com.offoron.app.data.Regions.name(loc.region)}")

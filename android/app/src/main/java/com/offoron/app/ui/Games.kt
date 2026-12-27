@@ -27,9 +27,18 @@ fun GamesScreen() {
         Text(listOf("Ігри", "Змійка", "2048", "Сапер")[game],
             style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
         when (game) {
-            0 -> listOf("Змійка", "2048", "Сапер").forEachIndexed { i, name ->
-                Button({ game = i + 1 }, Modifier.fillMaxWidth().height(88.dp), shape = RoundedCornerShape(28.dp)) {
-                    Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+            0 -> listOf(
+                "Змійка" to "Їжте яблука й не врізайтесь",
+                "2048" to "Складайте однакові числа",
+                "Сапер" to "Знайдіть усі міни",
+            ).forEachIndexed { i, (name, about) ->
+                Column(
+                    Modifier.fillMaxWidth().background(cardColor(), RoundedCornerShape(28.dp))
+                        .clickable { game = i + 1 }.padding(24.dp),
+                ) {
+                    Text(name, style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.primary)
+                    Text(about, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             1 -> Snake()
