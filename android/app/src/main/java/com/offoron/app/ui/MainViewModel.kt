@@ -179,6 +179,27 @@ class MainViewModel(private val app: OffOrOnApp) : ViewModel() {
 
     fun leadMinutes(): Int = app.leadMinutes()
 
+    /** Location, whether it has light now (null if unknown) and a short description. */
+    suspend fun statusLines(locations: List<UserLocation>): List<Triple<UserLocation, Boolean?, String>> {
+        val kyiv = java.time.ZonedDateTime.now(java.time.ZoneId.of("Europe/Kyiv"))
+        val today = kyiv.toLocalDate().toString()
+        val now = kyiv.hour * 60 + kyiv.minute
+        return locations.map { loc ->
+            val day = app.repository.schedule(loc.region, forceRefresh = false).getOrNull()
+                ?.days?.firstOrNull { it.dateIso == today && it.group == loc.group }
+                ?: return@map Triple(loc, null as Boolean?, "немає графіка")
+            val off = day.slots.mapNotNull {
+                val s = minutesOf(it.startIso) ?: return@mapNotNull null
+                val e = minutesOf(it.endIso) ?: return@mapNotNull null
+                s to if (e <= s) e + 24 * 60 else e
+            }
+            val current = off.firstOrNull { now >= it.first && now < it.second }
+            val to = current?.second ?: off.map { it.first }.filter { it > now }.minOrNull() ?: 24 * 60
+            val time = "%02d:%02d".format((to / 60) % 24, to % 60)
+            Triple(loc, (current == null) as Boolean?, if (current == null) "є до $time" else "немає до $time")
+        }
+    }
+
     fun setLocationNotify(location: UserLocation, enabled: Boolean) {
         viewModelScope.launch {
             val updated = location.copy(notify = enabled)

@@ -24,13 +24,16 @@ fun GamesScreen() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(listOf("Ігри", "Змійка", "2048", "Сапер")[game],
+        Text(listOf("Ігри", "Змійка", "2048", "Сапер", "Судоку", "Лови світло", "Пінг-понг")[game],
             style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
         when (game) {
             0 -> listOf(
                 "Змійка" to "Їжте яблука й не врізайтесь",
                 "2048" to "Складайте однакові числа",
                 "Сапер" to "Знайдіть усі міни",
+                "Судоку" to "Класичне поле 9×9",
+                "Лови світло" to "Хто швидший: 20 секунд",
+                "Пінг-понг" to "Не пропустіть м’яч",
             ).forEachIndexed { i, (name, about) ->
                 Column(
                     Modifier.fillMaxWidth().background(cardColor(), RoundedCornerShape(28.dp))
@@ -43,7 +46,10 @@ fun GamesScreen() {
             }
             1 -> Snake()
             2 -> Game2048()
-            else -> Mines()
+            3 -> Mines()
+            4 -> Sudoku()
+            5 -> CatchLight()
+            else -> PingPong()
         }
         if (game != 0) TextButton({ game = 0 }) { Text("Усі ігри") }
     }
@@ -234,4 +240,114 @@ private fun rememberBest(game: String, score: Int): Int {
         }
     }
     return best
+}
+
+@Composable
+internal fun Sudoku() {
+    var seed by remember { mutableStateOf(0) }
+    val solution = remember(seed) {
+        fun order() = (0..2).shuffled().flatMap { g -> (0..2).shuffled().map { g * 3 + it } }
+        val rows = order()
+        val cols = order()
+        val digits = (1..9).shuffled()
+        rows.flatMap { r -> cols.map { c -> digits[(r * 3 + r / 3 + c) % 9] } }
+    }
+    val fixed = remember(seed) { (0 until 81).shuffled().take(42).toSet() }
+    var cells by remember(seed) { mutableStateOf(List(81) { if (it in fixed) solution[it] else 0 }) }
+    var picked by remember(seed) { mutableStateOf(-1) }
+    Text(if (cells == solution) "Розв’язано!" else "Оберіть клітинку, потім цифру")
+    Column(Modifier.widthIn(max = 380.dp).fillMaxWidth()) {
+        (0 until 81).chunked(9).forEachIndexed { r, row ->
+            Row(Modifier.padding(top = if (r % 3 == 0) 4.dp else 1.dp)) {
+                row.forEach { i ->
+                    Box(
+                        Modifier.weight(1f).padding(start = if (i % 3 == 0) 4.dp else 1.dp).aspectRatio(1f)
+                            .background(if (i == picked) MaterialTheme.colorScheme.secondaryContainer else cardColor())
+                            .clickable(enabled = i !in fixed) { picked = i },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(if (cells[i] == 0) "" else "${cells[i]}",
+                            fontWeight = if (i in fixed) FontWeight.Black else FontWeight.Normal,
+                            color = when {
+                                i in fixed -> MaterialTheme.colorScheme.onSurface
+                                cells[i] != solution[i] -> offRed()
+                                else -> MaterialTheme.colorScheme.primary
+                            })
+                    }
+                }
+            }
+        }
+    }
+    listOf((1..5).toList(), (6..9).toList() + 0).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { d ->
+                FilledTonalButton({ if (picked >= 0) cells = cells.mapIndexed { i, v -> if (i == picked) d else v } },
+                    contentPadding = PaddingValues(0.dp), modifier = Modifier.size(52.dp)) {
+                    Text(if (d == 0) "✕" else "$d")
+                }
+            }
+        }
+    }
+    Button({ seed++ }) { Text("Нова гра") }
+}
+
+@Composable
+internal fun CatchLight() {
+    var left by remember { mutableStateOf(0) }
+    var score by remember { mutableStateOf(0) }
+    var lamp by remember { mutableStateOf(4) }
+    LaunchedEffect(left) {
+        if (left > 0) { delay(1000); left-- }
+    }
+    Text("Спіймано: $score · Час: $left с")
+    Column(Modifier.widthIn(max = 320.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (0..8).chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { i ->
+                    Box(Modifier.weight(1f).aspectRatio(1f).background(
+                        if (left > 0 && i == lamp) MaterialTheme.colorScheme.primary else cardColor(),
+                        RoundedCornerShape(24.dp))
+                        .clickable { if (left > 0 && i == lamp) { score++; lamp = (0..8).filter { it != i }.random() } })
+                }
+            }
+        }
+    }
+    if (left == 0) Button({ score = 0; left = 20 }) { Text("Старт") }
+}
+
+@Composable
+internal fun PingPong() {
+    var ball by remember { mutableStateOf(Offset(0.5f, 0.5f)) }
+    var paddle by remember { mutableStateOf(0.5f) }
+    var score by remember { mutableStateOf(0) }
+    var running by remember { mutableStateOf(false) }
+    LaunchedEffect(running) {
+        var v = Offset(0.008f, -0.011f)
+        while (running) {
+            delay(16)
+            var next = ball + v
+            if (next.x < 0.03f || next.x > 0.97f) v = Offset(-v.x, v.y)
+            if (next.y < 0.03f) v = Offset(v.x, -v.y)
+            if (v.y > 0 && next.y > 0.92f) {
+                if (abs(next.x - paddle) < 0.16f) { v = Offset(v.x, -v.y) * 1.04f; score++ }
+                else { running = false; next = Offset(0.5f, 0.5f) }
+            }
+            ball = next
+        }
+    }
+    val accent = MaterialTheme.colorScheme.primary
+    val bg = cardColor()
+    Text("Відбито: $score. Ведіть пальцем по полю")
+    Canvas(Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(0.8f).pointerInput(Unit) {
+        detectDragGestures { change, _ ->
+            change.consume()
+            paddle = (change.position.x / size.width).coerceIn(0.14f, 0.86f)
+        }
+    }) {
+        drawRect(bg)
+        drawCircle(accent, size.width * 0.03f, Offset(ball.x * size.width, ball.y * size.height))
+        drawRect(accent, Offset((paddle - 0.14f) * size.width, 0.93f * size.height),
+            Size(0.28f * size.width, 0.025f * size.height))
+    }
+    if (!running) Button({ score = 0; ball = Offset(0.5f, 0.5f); running = true }) { Text("Старт") }
 }

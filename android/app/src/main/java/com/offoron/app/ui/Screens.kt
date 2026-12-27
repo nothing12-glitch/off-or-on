@@ -441,8 +441,14 @@ fun OffOrOnAppRoot(viewModel: MainViewModel) {
         tab = index
     }
 
+    var askNotify by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (state.showOnboarding) {
+        LaunchedEffect(Unit) { askNotify = true }
         OnboardingScreen(viewModel)
+        return
+    }
+    if (askNotify) {
+        NotifySetup(viewModel) { askNotify = false }
         return
     }
 
@@ -721,6 +727,9 @@ private fun HomeScreen(
                 onRetry = { viewModel.refresh(force = true) },
             )
         }
+        item {
+            LocationTiles(state.locations.filter { it.id != state.selected?.id }, viewModel, state.snapshot)
+        }
         if (!state.snapshot?.days.isNullOrEmpty()) item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Сьогодні", style = MaterialTheme.typography.titleLarge,
@@ -927,6 +936,8 @@ private fun GroupMapScreen(state: HomeUiState, viewModel: MainViewModel) {
             LocationMapCard(state.locations, state.groupMap,
                 Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)),
                 region = region, selectedId = state.selected?.id)
+            Spacer(Modifier.height(10.dp))
+            LocationTiles(state.locations, viewModel, state.snapshot)
             Spacer(Modifier.height(10.dp))
         }
         item {
