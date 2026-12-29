@@ -96,7 +96,7 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                             Text("Off or On?", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold)
                             Spacer(Modifier.height(10.dp))
                             Text(
-                                "Показує, коли вимкнуть і повернуть світло —\nза графіками outage-data-ua та YASNO, без реклами й зайвого.",
+                                "Дізнавайтеся, коли вимкнуть світло, і встигайте все зарядити.",
                                 textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -135,7 +135,7 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                                 Icon(Icons.Filled.Numbers, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(52.dp))
                             }
                             Spacer(Modifier.height(20.dp))
-                            Text("Номер групи відключень", style = MaterialTheme.typography.titleLarge,
+                            Text("Яка у вас черга?", style = MaterialTheme.typography.titleLarge,
                                 textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(10.dp))
                             Text(
@@ -223,7 +223,7 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
             ) {
                 if (pagerState.currentPage < 2) {
-                    Text("Далі", fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 8.dp))
+                    Text(if (pagerState.currentPage == 0) "Обрати свою чергу" else "Далі", fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 8.dp))
                     Icon(Icons.Filled.ArrowForward, contentDescription = null)
                 } else {
                     Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.padding(end = 8.dp))

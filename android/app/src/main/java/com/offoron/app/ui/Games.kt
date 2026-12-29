@@ -24,7 +24,7 @@ fun GamesScreen() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(listOf("Ігри", "Змійка", "2048", "Сапер", "Судоку", "Лови світло", "Пінг-понг")[game],
+        Text(listOf("Ігри", "Змійка", "2048", "Сапер", "Судоку", "Лови світло", "Пінг-понг", "Блоки", "Кульки", "Ліхтарик")[game],
             style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
         when (game) {
             0 -> listOf(
@@ -34,6 +34,9 @@ fun GamesScreen() {
                 "Судоку" to "Класичне поле 9×9",
                 "Лови світло" to "Хто швидший: 20 секунд",
                 "Пінг-понг" to "Не пропустіть м’яч",
+                "Блоки" to "Складайте ряди",
+                "Кульки" to "Три в ряд",
+                "Ліхтарик" to "Оминайте стовпи",
             ).forEachIndexed { i, (name, about) ->
                 Column(
                     Modifier.fillMaxWidth().background(cardColor(), RoundedCornerShape(28.dp))
@@ -49,7 +52,10 @@ fun GamesScreen() {
             3 -> Mines()
             4 -> Sudoku()
             5 -> CatchLight()
-            else -> PingPong()
+            6 -> PingPong()
+            7 -> Blocks()
+            8 -> Balls()
+            else -> Lantern()
         }
         if (game != 0) TextButton({ game = 0 }) { Text("Усі ігри") }
     }
@@ -350,4 +356,157 @@ internal fun PingPong() {
             Size(0.28f * size.width, 0.025f * size.height))
     }
     if (!running) Button({ score = 0; ball = Offset(0.5f, 0.5f); running = true }) { Text("Старт") }
+}
+
+private val tints = listOf(0xFFC9F73A, 0xFFFF5C35, 0xFF5AC8FA, 0xFFFFC66B, 0xFFBF8CFF)
+    .map { androidx.compose.ui.graphics.Color(it) }
+
+@Composable
+internal fun Blocks() {
+    val w = 8
+    val h = 14
+    val shapes = listOf(
+        listOf(0 to 0, 1 to 0, 2 to 0, 3 to 0), listOf(0 to 0, 1 to 0, 0 to 1, 1 to 1),
+        listOf(0 to 0, 1 to 0, 2 to 0, 1 to 1), listOf(0 to 0, 0 to 1, 1 to 1, 2 to 1),
+        listOf(1 to 0, 2 to 0, 0 to 1, 1 to 1),
+    )
+    var filled by remember { mutableStateOf(emptySet<Pair<Int, Int>>()) }
+    var piece by remember { mutableStateOf(emptyList<Pair<Int, Int>>()) }
+    var score by remember { mutableStateOf(0) }
+    var running by remember { mutableStateOf(false) }
+    fun fits(p: List<Pair<Int, Int>>) = p.all { it.first in 0 until w && it.second < h && it !in filled }
+    fun move(dx: Int) {
+        val next = piece.map { it.first + dx to it.second }
+        if (running && fits(next)) piece = next
+    }
+    fun rotate() {
+        if (!running || piece.isEmpty()) return
+        val (cx, cy) = piece[1]
+        val next = piece.map { cx - (it.second - cy) to cy + (it.first - cx) }
+        if (fits(next)) piece = next
+    }
+    fun step() {
+        val down = piece.map { it.first to it.second + 1 }
+        if (piece.isNotEmpty() && fits(down)) { piece = down; return }
+        var set = filled + piece
+        (0 until h).forEach { row ->
+            if (set.count { it.second == row } == w) {
+                set = set.filter { it.second != row }
+                    .map { if (it.second < row) it.first to it.second + 1 else it }.toSet()
+                score++
+            }
+        }
+        filled = set
+        piece = shapes.random().map { it.first + 2 to it.second }
+        if (!fits(piece)) running = false
+    }
+    LaunchedEffect(running) {
+        while (running) { delay(450); step() }
+    }
+    val accent = MaterialTheme.colorScheme.primary
+    val bg = cardColor()
+    Text("Рядів: $score")
+    Canvas(Modifier.height(336.dp).aspectRatio(w / h.toFloat())) {
+        val c = size.width / w
+        drawRect(bg)
+        (filled + piece).forEach { drawRect(accent, Offset(it.first * c + 1, it.second * c + 1), Size(c - 2, c - 2)) }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalButton({ move(-1) }) { Text("◀") }
+        FilledTonalButton({ rotate() }) { Text("↻") }
+        FilledTonalButton({ step() }, enabled = running) { Text("▼") }
+        FilledTonalButton({ move(1) }) { Text("▶") }
+    }
+    if (!running) Button({ filled = emptySet(); piece = emptyList(); score = 0; running = true }) { Text("Старт") }
+}
+
+/** Indices that are part of three or more equal balls in a line. */
+private fun matches(b: List<Int>): Set<Int> = (0 until 36).flatMap { i ->
+    listOf(if (i % 6 < 4) 1 else 0, if (i < 24) 6 else 0).filter { it > 0 }
+        .map { step -> listOf(i, i + step, i + 2 * step) }
+        .filter { line -> line.all { b[it] == b[i] } }.flatten()
+}.toSet()
+
+private fun newBalls(): List<Int> {
+    var b = List(36) { (0..4).random() }
+    while (matches(b).isNotEmpty()) b = b.mapIndexed { i, v -> if (i in matches(b)) (0..4).random() else v }
+    return b
+}
+
+@Composable
+internal fun Balls() {
+    var board by remember { mutableStateOf(newBalls()) }
+    var picked by remember { mutableStateOf(-1) }
+    var score by remember { mutableStateOf(0) }
+    fun tap(i: Int) {
+        val near = picked >= 0 && abs(picked % 6 - i % 6) + abs(picked / 6 - i / 6) == 1
+        if (!near) { picked = i; return }
+        var b = board.toMutableList().also { it[picked] = board[i]; it[i] = board[picked] }.toList()
+        picked = -1
+        if (matches(b).isEmpty()) return
+        while (matches(b).isNotEmpty()) {
+            val gone = matches(b)
+            score += gone.size
+            val next = b.toMutableList()
+            (0..5).forEach { col ->
+                val kept = (0..5).map { it * 6 + col }.filter { it !in gone }.map { b[it] }
+                val column = List(6 - kept.size) { (0..4).random() } + kept
+                column.forEachIndexed { row, v -> next[row * 6 + col] = v }
+            }
+            b = next
+        }
+        board = b
+    }
+    Text("Очки: $score. Міняйте сусідні кульки")
+    Column(Modifier.widthIn(max = 340.dp).fillMaxWidth()) {
+        (0 until 36).chunked(6).forEach { row ->
+            Row {
+                row.forEach { i ->
+                    Box(
+                        Modifier.weight(1f).aspectRatio(1f)
+                            .background(if (i == picked) cardColor() else androidx.compose.ui.graphics.Color.Transparent,
+                                RoundedCornerShape(12.dp))
+                            .clickable { tap(i) }.padding(7.dp)
+                            .background(tints[board[i]], RoundedCornerShape(50)),
+                    )
+                }
+            }
+        }
+    }
+    Button({ board = newBalls(); score = 0; picked = -1 }) { Text("Нова гра") }
+}
+
+@Composable
+internal fun Lantern() {
+    var y by remember { mutableStateOf(0.5f) }
+    var speed by remember { mutableStateOf(0f) }
+    var x by remember { mutableStateOf(1f) }
+    var gap by remember { mutableStateOf(0.5f) }
+    var score by remember { mutableStateOf(0) }
+    var running by remember { mutableStateOf(false) }
+    LaunchedEffect(running) {
+        while (running) {
+            delay(16)
+            speed += 0.0007f
+            y += speed
+            x -= 0.008f
+            if (x < -0.15f) { x = 1f; gap = 0.25f + Math.random().toFloat() * 0.5f; score++ }
+            if (y < 0f || y > 1f || (x < 0.29f && x + 0.15f > 0.21f && abs(y - gap) > 0.15f)) running = false
+        }
+    }
+    val accent = MaterialTheme.colorScheme.primary
+    val bg = cardColor()
+    val pole = offRed()
+    Text("Стовпів: $score. Тапайте, щоб летіти")
+    Canvas(Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(0.8f)
+        .clickable { if (running) speed = -0.012f }) {
+        drawRect(bg)
+        val left = x.coerceAtLeast(0f)
+        val width = ((x + 0.15f).coerceAtMost(1f) - left).coerceAtLeast(0f) * size.width
+        drawRect(pole, Offset(left * size.width, 0f), Size(width, (gap - 0.18f) * size.height))
+        drawRect(pole, Offset(left * size.width, (gap + 0.18f) * size.height),
+            Size(width, (0.82f - gap) * size.height))
+        drawCircle(accent, size.width * 0.045f, Offset(0.25f * size.width, y * size.height))
+    }
+    if (!running) Button({ y = 0.5f; speed = 0f; x = 1f; gap = 0.5f; score = 0; running = true }) { Text("Старт") }
 }
